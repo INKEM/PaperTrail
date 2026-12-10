@@ -1,0 +1,37 @@
+# Python bytecode, virtual environments, and development caches
+__pycache__/
+*.py[cod]
+.venv/
+.ruff_cache/
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Local PaperTrail databases, SQLite sidecars, and archived PDFs
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+*.sqlite.files/
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.sqlite3-journal
+*.sqlite3.files/
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.db.files/
+
+# The distributable demo is generated from public sources and fictional records.
+!/demo/library.sqlite3
+!/demo/library.sqlite3.files/
+/demo/library.sqlite3.files/*
+!/demo/library.sqlite3.files/2abfc7991519be2b8ce30215905516fdb593218b7bf59e50ece0d8a088a7c4d5.pdf
+!/demo/library.sqlite3.files/4ac04d526dfdf4a2549e4a7fcebe0c55a8ff0071b61ea53615e49c3a778f907c.pdf
+
+# Local UI review and palette previews
+/.impeccable/critique/
+/.impeccable/previews/
