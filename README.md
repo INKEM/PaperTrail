@@ -38,10 +38,9 @@ py -3 -X utf8 -B .\papertrail\cli.py --database .\demo\library.sqlite3 web --por
 
 ## 快速开始
 
-PaperTrail 需要 Python 3.11 或更高版本。Windows 可原生使用网页、CLI、PDF 归档和 Codex 自动记录，安装步骤见 [Windows 原生安装](docs/usage.md#windows-原生安装)。要启用自动记录，请先安装并登录 Codex。
+PaperTrail 需要 Python 3.11 或更高版本。Windows 可原生使用网页、CLI 和 PDF 归档，安装步骤见 [Windows 原生安装](docs/usage.md#windows-原生安装)。
 
 已有可操作本机终端的 Agent 时，可直接用下面的[一键安装提示词](#用-agent-一键安装与初始化)让它完成获取源码、安装和启动。
-在其他支持本地 MCP 的 Agent 宿主里使用[通用接入提示词](#让当前-agent-宿主自行接入)。
 
 在 Linux 的项目目录运行以下命令。
 
@@ -52,7 +51,15 @@ PaperTrail 需要 Python 3.11 或更高版本。Windows 可原生使用网页、
 
 安装器会显示 CLI、数据和 Skill 的实际路径。若 `~/.local/bin` 已加入 `PATH`，也可以直接运行 `papertrail web`。网页默认在 [127.0.0.1:8765](http://127.0.0.1:8765/) 打开，其他端口可用 `--port` 指定。
 
-1. 新开一个 Codex 会话，提供一个 DOI、arXiv 编号或 PDF，并请 Agent 阅读一个具体问题。
+### 自动记录的接入方式
+
+- **Codex（默认接入）**。Linux 和 Windows 的安装器会为 Codex 注册本地 MCP、安装 PaperTrail Skill 并写入触发指引。使用 Codex 自动记录前，请先安装并登录 Codex。
+- **dsh Web（Linux 可选）**。先初始化 dsh Web profile，并为系统 Python 安装 PyYAML。然后在仓库根目录运行 `/usr/bin/python3 -B install.py --dsh`，启动或重启 dsh Web，再新开会话。
+- **Claude Code 和其他宿主**。支持本地 stdio MCP 的宿主可按[通用接入提示词](#让当前-agent-宿主自行接入)配置。Claude Code 的配置和 MCP 连通性可以分别检查，真实会话中的自动触发仍待验证。OpenCode、Gemini CLI 等也需要逐个验证能否触发 PaperTrail Skill，并使用宿主的原生会话 ID 自动写入。[各宿主接入状态](docs/harnesses.md#当前状态)
+
+### 验证第一次阅读
+
+1. 在已接入的 Agent 里新开会话，提供一个 DOI、arXiv 编号或 PDF，并请它阅读一个具体问题。
 2. 打开网页的「文献」，搜索论文标题或编号。进入「会话」查看讨论历程，进入「笔记」按方法、结论、局限和启发回看来源。
 3. 下次继续讨论同一篇论文时，请 Agent 先回查 PaperTrail 的记录。也可用下面两条命令直接查询。
 
@@ -61,7 +68,9 @@ papertrail search "关键词"
 papertrail show arXiv:1706.03762
 ```
 
-**可选组件。** 本地 PDF 导入需要 Poppler 的 `pdfinfo`。报告的 Markdown 排版使用 `markdown-it-py`，在 Debian 或 Ubuntu 上可安装 `python3-markdown-it`。dsh 接入、手动写入和维护命令见 [命令行与接入指南](docs/usage.md)。
+切换到要检查的文献库，在「设置 → 本地存储与接入」查看对应宿主。「MCP 已连通」表示宿主已调用过该库的工具。「自动记录已验证」表示 Skill 已在真实会话中触发写入并保留原生会话 ID。
+
+**可选组件。** 本地 PDF 导入需要 Poppler 的 `pdfinfo`。报告的 Markdown 排版使用 `markdown-it-py`，在 Debian 或 Ubuntu 上可安装 `python3-markdown-it`。手动写入和维护命令见 [命令行与接入指南](docs/usage.md)。
 
 Codex 首次自动写入时可能请求工具批准。需要在非交互会话中记录时，可预授权 PaperTrail 的记录与摘要工具。[Codex 工具权限](docs/usage.md#codex-工具权限)
 
