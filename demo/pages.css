@@ -1,0 +1,16 @@
+.brand-area h1 a { color: inherit }
+.brand-area small { color: var(--on-forest) }
+aside h2 { margin: 0 0 .85rem; font-size: 1.2rem }
+aside h2 small { color: var(--muted); font-weight: 500 }
+article h2 { text-wrap: wrap }
+.demo-note { max-width: 80ch; margin-block: 1rem 1.5rem; padding-inline-start: 1rem; border-inline-start: 2px solid var(--rule) }
+.demo-note h4 { margin: .2rem 0 .5rem }
+.demo-note > small, footer { color: var(--muted) }
+.demo-note > a { display: inline-block; margin-block-start: .5rem }
+.reading-figure { max-width: 76ch; margin-inline: 0 }
+.reading-figure img { max-width: 100%; height: auto }
+.report-narrative { max-width: 76ch }
+footer { margin-block-start: 2.5rem; padding-block-start: .85rem; border-block-start: 1px solid var(--rule); font-size: .85rem }
+@media (max-width: 700px) {
+  .list { max-height: 9rem }
+}

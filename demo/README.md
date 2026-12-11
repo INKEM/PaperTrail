@@ -2,6 +2,8 @@
 
 这套数据以开放域问答和检索增强生成为主题。论文题录及出处来自公开来源，课题、用户决策、会话过程、日志时间和报告正文均为虚构。演示里的研究计划没有对应的真实实验结果。
 
+打开[在线只读演示](https://inkem.github.io/PaperTrail/)即可浏览笔记、来源会话、课题、报告和归档 PDF。要在本机试改内容，可按下文启动演示库。
+
 `library.sqlite3` 随项目分发，可直接打开。它只包含本目录的演示数据。
 
 ```bash
@@ -21,6 +23,16 @@ python3 -B demo/build.py /tmp/papertrail-public-demo.sqlite3
 ```
 
 构建脚本生成一份只含题录与虚构记录的初始样本。完整演示包含 PDF 和插图，请使用随仓库附带的数据库及归档目录。[构建脚本](build.py)
+
+## 更新在线演示
+
+在装有 Jinja2 和 markdown-it-py 的 Python 3.11+ 环境中，从仓库根目录运行以下命令。输出目录须为空或尚未创建。
+
+```bash
+python3 -B demo/export_pages.py /tmp/papertrail-pages
+```
+
+导出器读取随仓库分发的演示库。将生成的页面、`assets/` 和 `.nojekyll` 更新到 `gh-pages` 分支根目录，GitHub Pages 会重新部署。
 
 ## PDF 归档与插图署名
 
