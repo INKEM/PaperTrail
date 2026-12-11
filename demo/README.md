@@ -14,7 +14,7 @@ python3 -B papertrail/cli.py --database demo/library.sqlite3 web --port 8768
 
 日志涵盖 2026 年 11 月和 12 月。[总览](http://127.0.0.1:8768/?tab=journal&view=total) 展示待处理、已完成、暂缓和不再跟进的事务；[12 月 7 日所在周](http://127.0.0.1:8768/?tab=journal&view=week&date=2026-12-07) 包含上周新增、本周关闭的事项，以及一段已编辑的报告正文。
 
-要试改标签、归属或待跟进状态，可以复制数据库后改用副本路径。请一并复制相邻的 `library.sqlite3.files` 目录，保留其中的 PDF 原件。
+要试改标签、归属或事务状态，可以复制数据库后改用副本路径。请一并复制相邻的 `library.sqlite3.files` 目录，保留其中的 PDF 原件。
 
 ## 重建初始样本
 

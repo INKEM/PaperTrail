@@ -116,7 +116,7 @@ LABELS = {
     "card_new": "新建对比与综述",
     "card_edit": "卡片修订次数",
     "active": "活跃课题",
-    "pending": "待跟进",
+    "pending": "事务清单",
     "revised": "多次修订的卡片",
     "months": "跨月阅读的文献",
     "multi": "关联多个课题的文献",
@@ -1343,7 +1343,7 @@ def followup_detail(data, status, prefix, stored, token, updated, *, exporting, 
     categories = followup_categories(data)
     if exporting:
         return (
-            "<section><h3>待跟进清单</h3>"
+            "<section><h3>事务清单</h3>"
             + "".join(
                 f'<section id="followup-{state}"><h4>{label} · {len(categories[state])}</h4>'
                 + rows(categories[state], "pending")
@@ -1392,13 +1392,13 @@ def followup_detail(data, status, prefix, stored, token, updated, *, exporting, 
         )
 
     return (
-        f'<section id="{anchor}" class="report-detail followup-list"><h3>待跟进清单</h3>'
+        f'<section id="{anchor}" class="report-detail followup-list"><h3>事务清单</h3>'
         + (
             f'<p class="saved" role="status">已更新为「{followups.STATES[updated]}」。</p>'
             if updated in followups.STATES
             else ""
         )
-        + f'<nav class="followup-filters" aria-label="待跟进状态">{navigation}</nav>'
+        + f'<nav class="followup-filters" aria-label="事务状态">{navigation}</nav>'
         + rows(categories[status], "pending", origin=origin, controls=actions)
         + "</section>"
     )
@@ -1474,8 +1474,8 @@ def overview_nav(day, pending_count):
             tab="journal", view="total", date=day.isoformat(), metric="pending"
         )
         entries += (
-            f'<a href="{esc(target)}#report-list" aria-label="待跟进，{pending_count} 条待处理">'
-            f"{icon('list-checks')}<span>待跟进</span>{count_badge(pending_count)}</a>"
+            f'<a href="{esc(target)}#report-list" aria-label="事务清单，{pending_count} 条待处理">'
+            f"{icon('list-checks')}<span>事务清单</span>{count_badge(pending_count)}</a>"
         )
     entries += link("#report-narrative", "报告正文", glyph="file-text")
     entries += link("#overview-records", "文献库记录", glyph="database")
@@ -1621,7 +1621,7 @@ FORM_GROUPS = {
         "timezone": ("报告时区", None),
         "week_start": ("每周起始日", {"monday": "周一", "sunday": "周日"}),
         "platform_breakdown": ("显示分平台阅读统计", None),
-        "pending_items": ("显示待跟进项", None),
+        "pending_items": ("显示事务清单", None),
     },
 }
 

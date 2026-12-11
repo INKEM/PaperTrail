@@ -96,14 +96,17 @@ class JournalTests(unittest.TestCase):
             self.assertEqual(match["question"], args["pending"])
             params = {"tab": ["journal"], "view": ["total"]}
             html = page(db, self.path, params)
-            self.assertIn('aria-label="待跟进，0 条待处理"', html)
+            self.assertIn('aria-label="事务清单，0 条待处理"', html)
+            self.assertIn("<h3>事务清单</h3>", html)
+            exported = page(db, self.path, params | {"export": ["report"]})
+            self.assertIn("<h3>事务清单</h3>", exported)
             followups.dispose(db, source, "open", "deferred", "")
             self.assertEqual(len(Journal(db, self.path).overview()["pending"]), 1)
             html = page(db, self.path, params)
-            self.assertIn('aria-label="待跟进，1 条待处理"', html)
+            self.assertIn('aria-label="事务清单，1 条待处理"', html)
             self.assertIn('metric=pending#report-list"', html)
             activity.save_settings(db, {"pending_items": False})
-            self.assertNotIn('aria-label="待跟进，', page(db, self.path, params))
+            self.assertNotIn('aria-label="事务清单，', page(db, self.path, params))
 
     def test_discussed_paper_keeps_earlier_classified_note_link(self):
         with library(self.path) as db:
