@@ -43,6 +43,9 @@ cd PaperTrail
 ### 自动记录的接入方式
 
 - **Codex（主要维护，默认接入）**。Linux 和 Windows 的安装器会为 Codex 注册本地 MCP、安装 PaperTrail Skill 并写入触发指引。使用 Codex 自动记录前，请先安装并登录 Codex。
+
+  安装完成后，在其他项目或普通本地目录新开 Codex 会话，也能自动记录。切换工作区后，记录仍写入本地 MCP 配置中 `--database` 指定的文献库。
+
 - **dsh Web（Linux 可选）**。先初始化 dsh Web profile，并为系统 Python 安装 PyYAML。然后在仓库根目录运行 `/usr/bin/python3 -B install.py --dsh`，启动或重启 dsh Web，再新开会话。
 
 其他宿主仅保留实测记录，适配暂缓。[宿主支持表](docs/harnesses.md#当前状态)
