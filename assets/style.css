@@ -164,6 +164,7 @@ article { --pad: clamp(18px, 3.7vw, 52px); position: relative; padding: 30px var
 .folio-head small { display:inline-block; color:var(--muted); font-weight:500 }
 .path { color: var(--muted); font-family: var(--font); font-weight: 400 }
 h2 { margin: 8px 0; font: 650 clamp(1.55rem, 2.2vw, 2.1rem)/1.35 var(--font); letter-spacing: -.025em; text-wrap: balance }
+.folio-head > h2 { text-wrap: wrap }
 h3 { display: flex; align-items: center; gap: 12px; margin: 26px 0 10px; font: 650 1.2rem/1.5 var(--font) }
 
 h4 { display: table; font-size: .8rem; font-weight: 650; margin: 12px 0 6px; color: var(--muted) }

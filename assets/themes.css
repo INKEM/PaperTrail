@@ -1,0 +1,130 @@
+/* Each palette supplies light and dark values for the same interface roles. */
+
+:root[data-palette="indigo"] {
+  --canvas: light-dark(#edf1f7, #141b29);
+  --paper: light-dark(#fcfdff, #1c2639);
+  --panel: light-dark(#f6f8fc, #202c42);
+  --wash: light-dark(#e6edf8, #27374f);
+  --selected: light-dark(#dbe5f8, #31476b);
+  --ink: light-dark(#18243d, #ebf0ff);
+  --muted: light-dark(#4a5b76, #b7c5df);
+  --accent: light-dark(#264d92, #b1caff);
+  --forest: light-dark(#22365f, #151f34);
+  --on-forest: light-dark(#f6f9ff, #f2f6ff);
+  --ochre: light-dark(#78591e, #f2d495);
+  --sand: light-dark(#f7ebcf, #3e3540);
+  --rule: light-dark(#cbd5e6, #42536f);
+  --control: light-dark(#647998, #899bb9);
+  --scroll-thumb: light-dark(#687da4, #93a9c9);
+  --focus: light-dark(#9a5623, #f4c488);
+  --ornament: light-dark(#a8b7cf, #455978);
+  --item-icon: light-dark(#44638f, #9fb6e3);
+  --detail-face: light-dark(#f1f5fb, #222e43);
+  --detail-edge: light-dark(#d9e2ef, #354560);
+  --tag-active: light-dark(#264d92, #3b5883);
+  --button-ink: light-dark(#fcfdff, #13213e);
+  --button-hover: light-dark(#1e3c78, #c9daff);
+  --card-face: light-dark(#fcfdff, #26344b);
+  --card-badge: light-dark(#f6f9ff, #2d3e5a);
+  --header-hover: light-dark(#304876, #263b61);
+  --header-active: light-dark(#384f80, #2e4168);
+  --mark: light-dark(#c2d3ff, #b8ccfa);
+}
+
+:root[data-palette="ochre"] {
+  --canvas: light-dark(#f5ede4, #211813);
+  --paper: light-dark(#fffcf7, #2c211b);
+  --panel: light-dark(#faf4ec, #33251d);
+  --wash: light-dark(#f0e2d2, #413024);
+  --selected: light-dark(#efdbca, #50382b);
+  --ink: light-dark(#30201a, #f5e8da);
+  --muted: light-dark(#684f45, #d2bdb0);
+  --accent: light-dark(#8b472f, #ffc09e);
+  --forest: light-dark(#603929, #38231a);
+  --on-forest: light-dark(#fff8ed, #fff2e6);
+  --ochre: light-dark(#79551f, #f3d295);
+  --sand: light-dark(#f9e8c5, #493721);
+  --rule: light-dark(#dccbbb, #594033);
+  --control: light-dark(#906e59, #b09683);
+  --scroll-thumb: light-dark(#9e765c, #b8957c);
+  --focus: light-dark(#91402b, #ffd194);
+  --ornament: light-dark(#c59872, #745341);
+  --item-icon: light-dark(#895942, #e0ab8d);
+  --detail-face: light-dark(#f8eee4, #35261f);
+  --detail-edge: light-dark(#e8d6c5, #483429);
+  --tag-active: light-dark(#8b472f, #704631);
+  --button-ink: light-dark(#fff8ed, #2d1a14);
+  --button-hover: light-dark(#713924, #ffd7b9);
+  --card-face: light-dark(#fffcf7, #382920);
+  --card-badge: light-dark(#fff6ea, #473225);
+  --header-hover: light-dark(#744a38, #543629);
+  --header-active: light-dark(#83543d, #613c2d);
+  --mark: light-dark(#f3cc96, #efbd85);
+}
+
+:root[data-palette="plum"] {
+  --canvas: light-dark(#f1edf4, #1c1723);
+  --paper: light-dark(#fffaff, #271f30);
+  --panel: light-dark(#f8f3fa, #30263a);
+  --wash: light-dark(#ebe2f0, #382a46);
+  --selected: light-dark(#e6daee, #483559);
+  --ink: light-dark(#2b2134, #f4eefa);
+  --muted: light-dark(#615269, #cdbed6);
+  --accent: light-dark(#6d4685, #e1bdfb);
+  --forest: light-dark(#4d385d, #2e213b);
+  --on-forest: light-dark(#fff8ff, #fbf1ff);
+  --ochre: light-dark(#755729, #f0d398);
+  --sand: light-dark(#f6ead2, #443642);
+  --rule: light-dark(#d8cadf, #503c61);
+  --control: light-dark(#826d8d, #a894b5);
+  --scroll-thumb: light-dark(#927ca1, #ac96bd);
+  --focus: light-dark(#8a5027, #f0c58f);
+  --ornament: light-dark(#bca7c7, #685171);
+  --item-icon: light-dark(#775b88, #c8addc);
+  --detail-face: light-dark(#f6f0f8, #31263d);
+  --detail-edge: light-dark(#e4d9ea, #443353);
+  --tag-active: light-dark(#6d4685, #634881);
+  --button-ink: light-dark(#fff8ff, #251633);
+  --button-hover: light-dark(#523369, #f0d4ff);
+  --card-face: light-dark(#fffaff, #342840);
+  --card-badge: light-dark(#fbf3fd, #40314e);
+  --header-hover: light-dark(#5e4770, #422f54);
+  --header-active: light-dark(#684c7a, #4f3864);
+  --mark: light-dark(#e2c5ef, #dec0f0);
+}
+
+:root[data-palette="miku"] {
+  --canvas: light-dark(#eaf4f4, #131920);
+  --paper: light-dark(#fbfdfd, #1a232b);
+  --panel: light-dark(#f2f8f8, #202b33);
+  --wash: light-dark(#e0f2f0, #233b41);
+  --selected: light-dark(#ceebe8, #274950);
+  --ink: light-dark(#19282f, #ecf5f7);
+  --muted: light-dark(#4e6268, #b0c5cb);
+  --accent: light-dark(#08635d, #72e2d4);
+  --forest: light-dark(#22323c, #141c26);
+  --on-forest: light-dark(#f5fdfd, #f3ffff);
+  --ochre: light-dark(#963056, #f6a6c5);
+  --sand: light-dark(#f9e7ee, #482c3a);
+  --rule: light-dark(#c0d7d9, #3b555e);
+  --control: light-dark(#617f84, #7b9ca4);
+  --scroll-thumb: light-dark(#799fa1, #79a7a8);
+  --focus: light-dark(#b12d63, #ff88b3);
+  --ornament: light-dark(#6dbbb6, #3d777a);
+  --item-icon: light-dark(#267974, #89d4ce);
+  --detail-face: light-dark(#edf7f6, #20313a);
+  --detail-edge: light-dark(#cee1e1, #304751);
+  --tag-active: light-dark(#08635d, #285760);
+  --button-ink: light-dark(#f8ffff, #102e2d);
+  --button-hover: light-dark(#034a47, #a0f3e7);
+  --card-face: light-dark(#fbffff, #24333b);
+  --card-badge: light-dark(#eaf8f7, #2a434a);
+  --header-hover: light-dark(#314b54, #243c46);
+  --header-active: light-dark(#34545b, #28505a);
+  --mark: light-dark(#69e5d3, #66ebd7);
+}
+
+[data-palette="miku"] .custom-tags a {
+  background: var(--sand);
+  color: var(--ochre);
+}
