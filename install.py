@@ -19,7 +19,8 @@ WINDOWS_CLI = (
     'py -3 -X utf8 -B "%~dp0..\\..\\.agents\\skills\\papertrail\\cli.py" %*\n'
 )
 sys.path.insert(0, str(ROOT / "papertrail"))
-from library import default_database, library
+from libraries import catalogue_path, initialize
+from library import default_database, initial_database, library
 
 
 def read(path):
@@ -35,6 +36,7 @@ def install(*, dsh=False):
     home = Path.home()
     codex = Path(os.environ.get("CODEX_HOME") or home / ".codex")
     skill = home / ".agents/skills/papertrail"
+    original_database = initial_database()
     database = default_database()
     bin_dir = home / ".local/bin"
     config_file = codex / "config.toml"
@@ -62,8 +64,7 @@ def install(*, dsh=False):
             *(["-X", "utf8"] if WINDOWS else []),
             "-B",
             str(skill / "server.py"),
-            "--database",
-            str(database),
+            "--main-library",
         ],
         "enabled_tools": [
             "record",
@@ -91,31 +92,48 @@ def install(*, dsh=False):
         ],
         "default_tools_approval_mode": "auto",
     }
+    legacy_args = server["args"][:-1] + ["--database", str(original_database)]
     if "papertrail" not in servers:
         updated += "\n[mcp_servers.papertrail]\n" + "".join(
             f"{key} = {json.dumps(value, ensure_ascii=False)}\n"
             for key, value in server.items()
         )
     elif managed in (
-        server | {"enabled_tools": tools}
+        server | {"args": args, "enabled_tools": tools}
+        for args in (server["args"], legacy_args)
         for tools in (
             *[
                 server["enabled_tools"][:count]
-                for count in (7, 8, 9, 10, 13, 15, 16, 19, 21)
+                for count in (
+                    7,
+                    8,
+                    9,
+                    10,
+                    13,
+                    15,
+                    16,
+                    19,
+                    21,
+                    len(server["enabled_tools"]),
+                )
             ],
             ["record", "show", "search"],
             ["record", "show", "search", "correct_link", "merge"],
             ["record", "show", "search", "correct_link", "merge", "describe_topic"],
         )
     ):
-        updated, count = re.subn(
-            r"(?ms)(^\[mcp_servers\.papertrail\]\s*\n(?:(?!^\[).)*?^enabled_tools\s*=\s*)\[[^\n]*?\]",
-            lambda m: m[1] + json.dumps(server["enabled_tools"]),
-            updated,
-            count=1,
-        )
-        if not count:
-            raise SystemExit("Cannot safely upgrade the managed PaperTrail tool list")
+        for key in ("args", "enabled_tools"):
+            if managed[key] == server[key]:
+                continue
+            value = json.dumps(server[key], ensure_ascii=False)
+            updated, count = re.subn(
+                rf"(?ms)(^\[mcp_servers\.papertrail\]\s*\n(?:(?!^\[).)*?^{key}\s*=\s*)\[[^\n]*?\]",
+                lambda m, value=value: m[1] + value,
+                updated,
+                count=1,
+            )
+            if not count:
+                raise SystemExit(f"Cannot safely upgrade the managed PaperTrail {key}")
     elif managed != server:
         raise SystemExit(
             "Existing papertrail MCP settings differ from this installation"
@@ -185,6 +203,7 @@ def install(*, dsh=False):
                     tmp.replace(snapshot)
     with library(database):
         pass
+    initialize(catalogue_path(), original_database)
     for name in (
         "SKILL.md",
         "library.py",
@@ -259,8 +278,8 @@ def install(*, dsh=False):
     if dsh:
         from dsh_adapter import install_web
 
-        install_web(skill, database)
-    print(f"CLI: {cli}\nDatabase: {database}\nSkill: {skill}")
+        install_web(skill, original_database)
+    print(f"CLI: {cli}\nDatabase: {default_database()}\nSkill: {skill}")
 
 
 if __name__ == "__main__":

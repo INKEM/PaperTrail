@@ -1,4 +1,4 @@
-"""PaperTrail stdio MCP. The database is selected by the local installation."""
+"""PaperTrail stdio MCP with either a managed main library or a fixed database."""
 
 import argparse
 import base64
@@ -19,7 +19,16 @@ import journal
 import libraries
 import tags
 from attachments import record
-from library import KINDS, STAGES, library, merge, search, set_abstract, show
+from library import (
+    KINDS,
+    STAGES,
+    initial_database,
+    library,
+    merge,
+    search,
+    set_abstract,
+    show,
+)
 from projects import RELATIONS, correct_link, describe_topic
 from reading import CATEGORIES, summarize_session
 
@@ -76,7 +85,7 @@ TOOLS = {
         ),
         tool(
             "get_settings",
-            "Read the current shared library preferences before automatic filing, PDF archiving and translation.",
+            "Read the current library name, key and preferences before using PaperTrail. When the other tools require library_key, pass the returned library.key.",
             "",
         ),
         tool(
@@ -232,6 +241,44 @@ TOOLS["save_branch"] = {
     "inputSchema": branches.INPUT,
 }
 TOOLS["show_branch"]["inputSchema"]["properties"]["branch_id"] = branches.ID
+
+
+def tool_schema(tool, follows_main):
+    if not follows_main or tool["name"] == "get_settings":
+        return tool
+    schema = tool["inputSchema"]
+    return tool | {
+        "inputSchema": schema
+        | {
+            "properties": schema["properties"]
+            | {
+                "library_key": {
+                    "type": "string",
+                    "description": "The library.key returned by get_settings for this turn.",
+                },
+            },
+            "required": [*schema.get("required", []), "library_key"],
+        },
+    }
+
+
+def main_call_target(params):
+    """Resolve one call against the current main library before running any tool."""
+    available = libraries.entries(libraries.catalogue_path())
+    if not available:
+        raise ValueError("主库尚未设置，请先完成 PaperTrail 安装")
+    main = available[0]
+    if params.get("name") == "get_settings":
+        return main.path, params
+    args = params.get("arguments", {})
+    if not isinstance(args, dict) or "library_key" not in args:
+        raise ValueError(
+            "请先调用 get_settings，并传入返回的 library.key 作为 library_key"
+        )
+    if args["library_key"] != main.key:
+        raise ValueError("主库已切换，请调用 get_settings 并在新库重新查询记录后再试")
+    arguments = {key: value for key, value in args.items() if key != "library_key"}
+    return main.path, params | {"arguments": arguments}
 
 
 def call(database, params, platform="codex"):
@@ -445,9 +492,16 @@ def handle(database, message, platform="codex"):
             "serverInfo": {"name": "papertrail", "version": "1.0"},
         }
     elif method == "tools/list":
-        result = {"tools": list(TOOLS.values())}
+        result = {
+            "tools": [
+                tool_schema(tool, follows_main=database is None)
+                for tool in TOOLS.values()
+            ]
+        }
     elif method == "tools/call":
         try:
+            if database is None:
+                database, params = main_call_target(params)
             value = call(database, params, platform)
             name = params.get("name")
             content = (
@@ -477,11 +531,15 @@ def handle(database, message, platform="codex"):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--database", required=True, type=Path)
+    target = parser.add_mutually_exclusive_group(required=True)
+    target.add_argument("--database", type=Path)
+    target.add_argument("--main-library", action="store_true")
     parser.add_argument("--platform", type=harnesses.platform_id, default="codex")
     args = parser.parse_args()
     if os.name != "nt":
         os.umask(0o077)
+    if args.main_library:
+        libraries.initialize(libraries.catalogue_path(), initial_database())
     sys.stdin.reconfigure(encoding="utf-8")
     sys.stdout.reconfigure(encoding="utf-8", newline="\n")
     for line in sys.stdin:

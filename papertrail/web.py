@@ -33,10 +33,13 @@ from backup import BackupError, write_backup
 from library import (
     STAGE_LABELS,
     STORED_STAGES,
+    data_directory,
     default_database,
+    initial_database,
     library,
     note_abstract_source,
     paper_id,
+    reset_library,
     search,
     set_reading_stage,
     show,
@@ -1902,8 +1905,10 @@ def page(db, database, params, token="", *, sidebar_only=False):
                 arg("saved") == "1",
                 arg("section"),
                 library_context=web_library.get(),
-                confirm=arg("delete") == "1",
+                library_action=arg("library_action")
+                or ("remove" if arg("delete") == "1" else ""),
                 library_error=arg("library_error"),
+                library_notice=arg("library_notice"),
                 removed=arg("removed") == "1",
             )
         return shell(
@@ -2312,6 +2317,9 @@ class Handler(BaseHTTPRequestHandler):
         if self.server.catalogue:
             available = libraries.entries(self.server.catalogue)
             match = re.fullmatch(r"/l/([a-z][a-z0-9-]{0,39})(/.*)", url.path)
+            if not match and self.server.follow_primary and url.path == "/":
+                self.redirect(available[0].url + ("?" + url.query if url.query else ""))
+                return
             entry = (
                 next((e for e in available if e.key == match[1]), None)
                 if match
@@ -2533,24 +2541,42 @@ class Handler(BaseHTTPRequestHandler):
         if not context:
             raise ValueError("没有已登记的文献库")
         current = context[0]
+        catalogue = self.server.catalogue
         deleted_key = form.get("restore", [""])[0]
-        if deleted_key:
-            libraries.restore(self.server.catalogue, deleted_key)
-            self.redirect(current.url + "?tab=settings&section=library&saved=1")
-            return
+        action = form.get("action", ["restore" if deleted_key else "remove"])[0]
+        target = current
+        query = {"tab": "settings", "section": "library"}
         try:
-            libraries.remove(
-                self.server.catalogue, current.key, form.get("confirm_name", [""])[0]
-            )
+            if action == "restore":
+                libraries.restore(catalogue, deleted_key)
+            elif action == "create":
+                target = libraries.create(
+                    catalogue, data_directory() / "libraries", form.get("name", [""])[0]
+                )
+            elif action == "primary":
+                libraries.set_primary(catalogue, form.get("primary", [""])[0])
+                query["library_notice"] = "primary"
+            elif action in ("remove", "reset"):
+                confirmation = form.get("confirm_name", [""])[0]
+                if action == "remove":
+                    libraries.remove(catalogue, current.key, confirmation)
+                    target = libraries.entries(catalogue)[0]
+                    query["removed"] = "1"
+                else:
+                    item = libraries.entry_for(catalogue, current.path)
+                    if not item or item.deleted or item.name != confirmation:
+                        raise ValueError("库名不匹配或文献库已移除")
+                    version = form.get("reset_version", [""])[0]
+                    cleaned = reset_library(item.path, version)
+                    query["library_notice"] = "reset" if cleaned else "reset-pdfs"
+            else:
+                raise ValueError("文献库操作无效")
         except ValueError as exc:
-            self.redirect(
-                current.url
-                + "?tab=settings&section=library&delete=1&"
-                + urlencode({"library_error": str(exc)})
-            )
-            return
-        remaining = libraries.entries(self.server.catalogue)
-        self.redirect(remaining[0].url + "?tab=settings&section=library&removed=1")
+            query.update(library_action=action, library_error=str(exc))
+        else:
+            if len(query) == 2:
+                query["saved"] = "1"
+        self.redirect(target.url + "?" + urlencode(query))
 
     def update_reading_stage(self, form, query):
         paper = form.get("paper", [""])[0]
@@ -2833,11 +2859,12 @@ class Handler(BaseHTTPRequestHandler):
 def serve(database, port):
     if not 0 <= port <= 65535:
         raise ValueError("Use a port between 0 and 65535")
-    database = Path(database).resolve()
+    follow_primary = database is None
     catalogue = libraries.catalogue_path()
-    default = default_database()
-    if database == default.resolve():
-        libraries.initialize(catalogue, default)
+    original = initial_database().resolve()
+    if follow_primary or Path(database).resolve() == original:
+        libraries.initialize(catalogue, original)
+    database = (default_database() if follow_primary else Path(database)).resolve()
     item = libraries.entry_for(catalogue, database)
     if not item or not item.deleted:
         with library(database):
@@ -2847,6 +2874,7 @@ def serve(database, port):
     ) as server:
         server.form_token = secrets.token_urlsafe(32)
         server.catalogue = catalogue if item else None
+        server.follow_primary = follow_primary
         print(f"PaperTrail http://127.0.0.1:{server.server_port}/", flush=True)
         try:
             server.serve_forever()

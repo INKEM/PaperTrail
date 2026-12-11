@@ -42,10 +42,15 @@ def data_directory():
     return libraries.windows_data_directory() or Path.home() / ".local/share/papertrail"
 
 
-def default_database():
+def initial_database():
     root = data_directory()
     legacy = root / "probe/events.sqlite3"
     return legacy if legacy.exists() else root / "library.sqlite3"
+
+
+def default_database():
+    registered = libraries.entries(libraries.catalogue_path())
+    return registered[0].path if registered else initial_database()
 
 
 def identity(value):
@@ -102,6 +107,95 @@ CREATE VIEW IF NOT EXISTS sessions AS
 def library(path, *, readonly=False):
     with libraries.using(path), _open_library(path, readonly=readonly) as db:
         yield db
+
+
+def reset_version(db):
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='journal_start'").fetchone():
+        row = db.execute("SELECT at FROM journal_start WHERE id=1").fetchone()
+        if row:
+            return row[0]
+    return "uninitialized"
+
+
+def reset_library(path, version):
+    from metadata import archive_directory
+
+    tables = (
+        "papers",
+        "paper_abstracts",
+        "paper_redirects",
+        "identifiers",
+        "attachments",
+        "projects",
+        "notes",
+        "reading_entries",
+        "session_summaries",
+        "topics",
+        "topic_summaries",
+        "paper_links",
+        "branches",
+        "branch_changes",
+        "branch_evidence",
+        "branch_edges",
+        "comparisons",
+        "comparison_dimensions",
+        "comparison_points",
+        "comparison_events",
+        "figures",
+        "figure_bytes",
+        "comparison_figures",
+        "labels",
+        "paper_labels",
+        "note_labels",
+        "card_labels",
+        "followups",
+        "followup_history",
+        "activity_events",
+        "report_text",
+        "mcp_harnesses",
+        "mcp_automatic_writes",
+        "events",
+    )
+    with library(path) as db:
+        if reset_version(db) != version:
+            raise ValueError("文献库已更新，请重新确认重置")
+        archived = [r[0] for r in db.execute("SELECT identifier FROM attachments")]
+        existing = {
+            r[0]
+            for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")
+        }
+        db.execute("PRAGMA defer_foreign_keys=ON")
+        for table in tables:
+            if table in existing:
+                db.execute(f"DELETE FROM {table}")
+        db.execute(
+            "UPDATE journal_start SET at=? WHERE id=1",
+            (datetime.now(timezone.utc).isoformat(),),
+        )
+    if not archived:
+        return True
+    # Recheck under the write lock so a concurrent import can keep its PDF.
+    cleaned = True
+    try:
+        with library(path) as db:
+            for identifier in archived:
+                digest = re.fullmatch(r"sha256:([a-f0-9]{64})", identifier)
+                if (
+                    not digest
+                    or db.execute(
+                        "SELECT 1 FROM attachments WHERE identifier=?", (identifier,)
+                    ).fetchone()
+                ):
+                    continue
+                try:
+                    (archive_directory(path) / (digest[1] + ".pdf")).unlink(
+                        missing_ok=True
+                    )
+                except OSError:
+                    cleaned = False
+    except (OSError, ValueError, sqlite3.Error):
+        return False
+    return cleaned
 
 
 @contextmanager

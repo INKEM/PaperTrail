@@ -102,7 +102,8 @@ aside { display:flex; flex-direction:column; min-height:0; background:var(--pane
 aside form { flex:none; padding-bottom: 16px; border-bottom: 1px solid var(--rule) }
 aside label { display: block; font: 650 1.25rem/1.4 var(--font); margin: 0 0 12px }
 .search { display: flex; gap: 6px }
-:is(select, input[type=search], input[name=timezone], input[name=confirm_name]) {
+:is(select, input[type=search], input[name=timezone], input[name=confirm_name]),
+.library-controls input[type=text] {
   min-inline-size:0; min-block-size:var(--field-size); max-inline-size:100%;
   padding:4px 9px; border:1px solid var(--control); border-radius:var(--radius-md);
   background:var(--paper); color:var(--ink); font:inherit; line-height:1.35;
@@ -372,7 +373,7 @@ section[id^="entry-"] > p { white-space: pre-wrap }
 }
 .pref-field { display:grid; gap:4px; min-inline-size:0 }
 .pref-field :is(select,input:not([type=checkbox])) { inline-size:100%; font-size:.9rem }
-:where(#preferences, .library-delete, .library-restore, .content-editor) :is(
+:where(#preferences, .library-controls, .library-delete, .library-restore, .content-editor) :is(
   select, button, input:not([type=hidden], [type=checkbox], [type=radio])
 ),
 .library-delete form > a {
@@ -736,6 +737,10 @@ button.copy-session:hover { background:var(--wash) }
 .library-setting h3 { margin:0 0 .3rem }
 .library-setting .edit-corner { inset-block-start:.7rem; inset-inline-end:var(--settings-indent) }
 .library-setting .recording-rules { white-space:pre-wrap; overflow-wrap:anywhere; margin:.25rem 0 }
+.library-management { padding-inline-end:var(--settings-indent) }
+.library-controls { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; max-inline-size:28.5rem }
+.library-controls :is(select,input[type=text]) { flex:1 1 12rem }
+.library-controls button { flex:none; min-inline-size:7rem }
 .library-restore { display:flex; align-items:center; justify-content:space-between; gap:.5rem; padding-inline-end:var(--settings-indent) }
 .library-delete { margin-block:1.2rem }
 .library-delete a.danger, .library-delete [role="alert"] { color:var(--danger) }

@@ -14,6 +14,7 @@ from library import (
     LEGACY_STAGES,
     STAGES,
     default_database,
+    initial_database,
     library,
     search,
     set_abstract,
@@ -26,7 +27,11 @@ def main():
     if os.name != "nt":
         os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--database", type=Path, default=default_database())
+    parser.add_argument(
+        "--database",
+        type=Path,
+        help="Use a specific library instead of the primary library",
+    )
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("search").add_argument("query", nargs="?", default="")
     commands.add_parser(
@@ -147,9 +152,10 @@ def main():
     )
     add.add_argument("--finished-confirmed", action="store_true")
     options = vars(parser.parse_args())
-    database = options.pop("database")
+    requested_database = options.pop("database")
     command = options.pop("command")
     try:
+        database = requested_database or default_database()
         if command == "doctor":
             from doctor import diagnose
 
@@ -188,13 +194,13 @@ def main():
             import libraries
 
             path = libraries.catalogue_path()
-            libraries.initialize(path, default_database())
+            libraries.initialize(path, initial_database())
             libraries.register(path, options["key"], options["name"], options["path"])
             return
         if command == "web":
             from web import serve
 
-            serve(database, options["port"])
+            serve(requested_database, options["port"])
             return
         with library(
             database,

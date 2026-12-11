@@ -1,4 +1,5 @@
 import io
+import json
 import os
 import sys
 import tempfile
@@ -46,8 +47,24 @@ class InstallTests(unittest.TestCase):
             ):
                 install.install()
                 first = config.read_text(encoding="utf-8")
+                old = first.replace(
+                    '"--main-library"',
+                    '"--database", '
+                    + json.dumps(str(appdata / "PaperTrail/library.sqlite3")),
+                )
+                self.assertNotEqual(old, first)
+                config.write_text(old, encoding="utf-8")
+                install.install()
                 install.install()
                 self.assertEqual(config.read_text(encoding="utf-8"), first)
+                catalogue = libraries.catalogue_path()
+                selected = libraries.create(
+                    catalogue, appdata / "PaperTrail/libraries", "新主库"
+                )
+                libraries.set_primary(catalogue, selected.key)
+                libraries.remove(catalogue, "main", "主库")
+                install.install()
+                self.assertEqual(libraries.entries(catalogue)[0], selected)
                 self.assertEqual(
                     libraries.catalogue_path(),
                     (appdata / "PaperTrail/catalogue.sqlite3").resolve(),
@@ -60,7 +77,7 @@ class InstallTests(unittest.TestCase):
             self.assertTrue(database.is_file())
             self.assertEqual(server["command"], sys.executable)
             self.assertEqual(server["args"][:3], ["-X", "utf8", "-B"])
-            self.assertEqual(server["args"][-2:], ["--database", str(database)])
+            self.assertEqual(server["args"][-1], "--main-library")
             self.assertTrue(Path(server["args"][3]).is_file())
             cli = home / ".local/bin/papertrail.cmd"
             self.assertFalse(cli.is_symlink())

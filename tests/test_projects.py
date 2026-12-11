@@ -106,6 +106,17 @@ class Projects(unittest.TestCase):
             path.write_text(old)
             install_web(home / "skill", home / "db")
             first = path.read_text()
+            flag = next(
+                line for line in first.splitlines() if line.endswith("--main-library")
+            )
+            legacy = first.replace(
+                flag,
+                flag.replace("--main-library", "--database")
+                + "\n"
+                + flag.replace("--main-library", str(home / "db")),
+            )
+            path.write_text(legacy)
+            install_web(home / "skill", home / "db")
             install_web(home / "skill", home / "db")
             self.assertEqual(path.read_text(), first)
             self.assertTrue(first.startswith(old))

@@ -4,148 +4,143 @@
 [![本地 SQLite 存储](https://img.shields.io/badge/Storage-Local%20SQLite-235641?style=flat-square)](#数据和备份)
 [![MIT 许可证](https://img.shields.io/badge/License-MIT-235641?style=flat-square)](LICENSE)
 
-PaperTrail 是为 Agent 协作设计的本地文献库。它把论文、阅读笔记、来源会话和研究课题连在一起，让一次讨论留下可以回查的证据，也让下一次讨论接着已有判断往下走。
+PaperTrail 是面向 Agent 协作的本地文献库，把论文、阅读笔记和来源会话关联起来，让你在下次讨论时查回证据，继续已有的研究。
 
-![DPR 阅读笔记中的论文原表、署名和来源会话入口](docs/images/papers.webp)
+点击下方「让 Agent 安装」，复制提示词交给能操作本机终端的 Agent，即可安装并启动本地网页。
 
-文中的截图均取自仓库附带的[演示数据](demo/README.md)。
+[在线只读演示](https://inkem.github.io/PaperTrail/) · [让 Agent 安装](#让-agent-安装) · [Linux 安装](#linux-手动安装) · [Windows 安装](#windows-powershell) · [在本机试用演示库](#先体验演示库)
+
+## 演示
+
+从文献笔记回查论文原表和来源会话。截图来自[仓库附带的演示数据](demo/README.md)，也可查看 [PDF 归档截图](docs/images/local-pdf.webp)。
+
+<!-- 最低 Python 版本变动时同步更新徽章和安装前置依赖。界面或演示数据变动后核对截图与演示链接。 -->
+![文献笔记中的论文原表、署名和来源会话入口](docs/images/papers.webp)
 
 ## 快速开始
 
-- **[先看演示](https://inkem.github.io/PaperTrail/)**。在浏览器中直接查看阅读笔记、来源会话、课题、报告和归档 PDF。要试改内容，可[在本机运行演示库](#先体验演示库)。
-- **[让 Agent 安装](#自动获取源码并部署)**。把提示词交给能操作本机终端的 Agent，由它下载、安装并启动网页。
-- **手动安装**。先[获取源码](#获取源码)，再按系统选择 [Linux](#linux-手动安装) 或 [Windows PowerShell](docs/usage.md#windows-原生安装)。
+准备 Git 和 Python 3.11 或更高版本。只用网页或 CLI 时可直接安装。要启用自动记录，请先安装并登录 Codex。
 
-本地运行需要 Python 3.11 或更高版本。
+选择[让 Agent 安装](#让-agent-安装)，或[获取源码后手动安装](#获取源码)。
+
+### 让 Agent 安装
+
+复制下方提示词，交给能操作本机终端的 Agent。它会获取源码、安装并启动本地网页。
+
+```text
+请克隆 https://github.com/INKEM/PaperTrail.git 到用户目录下的新目录，核对 Python 版本，按 README 为当前系统安装。保留现有文献库和其他 MCP 配置。只在我明确需要且 Linux 已配置 dsh Web 时加 --dsh。
+使用安装器打印的 CLI 路径运行 settings，再用 web 启动本地网页。同一服务已运行时核对并复用，端口冲突时改用空闲端口。若有可用的 systemd 用户服务，配置并验证自启动。最后检查网页响应和 MCP 工具发现情况，并告知网页地址、数据库路径、服务运行方式及是否需要新开会话。
+```
 
 ### 获取源码
 
-在准备存放项目的目录运行以下命令。已有源码时，直接进入包含 `install.py` 的仓库根目录。
-
-```sh
+```bash
 git clone https://github.com/INKEM/PaperTrail.git
 cd PaperTrail
 ```
 
+已有源码时，直接进入包含 `install.py` 的仓库根目录。
+
 ### Linux 手动安装
 
-在仓库根目录安装并启动网页。
+在仓库根目录用系统 Python（`/usr/bin/python3`）安装并启动 PaperTrail。
 
 ```bash
 /usr/bin/python3 -B install.py
 ~/.local/bin/papertrail web
 ```
 
-保持终端开启，在浏览器打开终端打印的地址，默认是 [127.0.0.1:8765](http://127.0.0.1:8765/)。要运行其他命令可另开终端，停止网页服务按 `Ctrl+C`。若端口已被占用，启动时可用 `--port` 指定其他端口。
+### Windows PowerShell
 
-安装器会显示 CLI、数据库和 Skill 的实际路径。本文使用 `papertrail` 作为命令名。若 `~/.local/bin` 尚未加入 `PATH`，请使用安装器打印的 CLI 路径。
+确认 `py -3 --version` 显示 Python 3.11 或更高版本，再用 PowerShell 安装并启动 PaperTrail。
 
-### 自动记录的接入方式
-
-- **Codex（主要维护，默认接入）**。Linux 和 Windows 的安装器会为 Codex 注册本地 MCP、安装 PaperTrail Skill 并写入触发指引。使用 Codex 自动记录前，请先安装并登录 Codex。
-
-  安装完成后，在其他项目或普通本地目录新开 Codex 会话，也能自动记录。切换工作区后，记录仍写入本地 MCP 配置中 `--database` 指定的文献库。
-
-- **dsh Web（Linux 可选）**。先初始化 dsh Web profile，并为系统 Python 安装 PyYAML。然后在仓库根目录运行 `/usr/bin/python3 -B install.py --dsh`，启动或重启 dsh Web，再新开会话。
-
-其他宿主仅保留实测记录，适配暂缓。[宿主支持表](docs/harnesses.md#当前状态)
-
-### 验证第一次阅读
-
-1. 在已接入的 Agent 里新开会话，提供一个 DOI、arXiv 编号或 PDF，并请它阅读一个具体问题。本地 PDF 导入需要 Poppler 的 `pdfinfo`。
-2. 打开网页的「文献」，搜索论文标题或编号。进入「会话」查看讨论历程，进入「笔记」按方法、结论、局限和启发回看来源。
-3. 下次继续讨论同一篇论文时，请 Agent 先回查 PaperTrail 的记录。
-
-切换到要检查的文献库，在「设置 → 本地存储与接入」查看对应宿主。「MCP 已连通」表示宿主已调用过该库的工具。「自动记录已验证」表示 Skill 已在真实会话中触发写入并保留原生会话 ID。
-
-想先用命令行验证读写，可以跟着示例[写入第一条笔记并查回](docs/usage.md#检索和手动写入)。接入 Agent 后若看不到新记录，可用 `papertrail doctor` [检查本机接入](docs/usage.md#检查本机接入)。
-
-Codex 首次自动写入时可能请求工具批准。需要在非交互会话中记录时，可预授权 PaperTrail 的记录与摘要工具。[Codex 工具权限](docs/usage.md#codex-工具权限)
-
-## 用 Agent 一键安装与初始化
-
-### 自动获取源码并部署
-
-把下面这段完整粘贴给能操作本机终端的 Agent，即可从 [PaperTrail 的 GitHub 仓库](https://github.com/INKEM/PaperTrail) 下载并安装。
-
-```text
-请在这台机器上安装并运行 PaperTrail。使用 git clone https://github.com/INKEM/PaperTrail.git 将仓库克隆到用户目录下的新目录，然后进入克隆目录继续安装。请自行获取源码并完成部署，无需我手动下载或解压。
-
-确认 Python 至少为 3.11。按 README 和 docs/usage.md 选择系统对应的安装命令。Linux 使用 /usr/bin/python3 -B install.py，Windows 使用 PowerShell 和 py -3 -X utf8 -B .\install.py。仅在 Linux 且我明确需要、同机已有 dsh Web 配置时加 --dsh。保留现有的库和其他 MCP 配置。使用安装器打印的 CLI 路径运行 settings 验证库与配置。
-
-使用同一个 CLI 的 web 子命令启动只监听本机的网页。如果已有同一 PaperTrail 服务就核对并复用；端口被其他服务占用时改用空闲端口。若 Linux 有可用的 systemd 用户服务，配置并验证用户级自启动；否则在当前环境启动并说明退出会话后是否会停止。检查网页响应和 MCP 工具能否发现，最后告诉我网页地址、实际数据库路径、服务运行方式，以及是否要新开会话才能看到工具。
+```powershell
+py -3 -X utf8 -m pip install tzdata markdown-it-py
+py -3 -X utf8 -B .\install.py
+$papertrail = "$env:USERPROFILE\.local\bin\papertrail.cmd"
+& $papertrail web
 ```
 
-### 从指定会话初始化文献库
+安装器会打印 `CLI`、`Database` 和 `Skill` 路径。网页启动后，终端显示 `PaperTrail http://127.0.0.1:8765/`。保持终端开启，打开[本地文献库](http://127.0.0.1:8765/)，看到「文献」页面即启动成功。按 `Ctrl+C` 停止服务。
+
+## 核心特性
+
+- **记录并回查阅读讨论**。接入 Codex 后，在阅读会话中记录观察，之后可从笔记打开来源会话，继续之前的问题。
+- **检索并归档文献**。按标题、编号、摘要原文、中文译文或笔记内容检索。可归档本地 PDF，并在笔记或共享综述中引用原文图表。
+- **按课题整理证据**。从课题地图打开子问题，查看关联论文、原笔记和历次判断。
+- **按周期回顾研究**。在日志里处理待办，在周报、月报和年报中查看阅读进展及本期新增和关闭的事项。
+
+## 使用示例
+
+### 在演示库中查回笔记
+
+在 Linux 上完成安装后，从仓库根目录运行以下命令。
+
+```bash
+~/.local/bin/papertrail --database demo/library.sqlite3 search '检索'
+~/.local/bin/papertrail --database demo/library.sqlite3 show pt:2
+```
+
+`search` 返回 JSON 列表，其中包含 `"paper": "pt:2"` 的条目。`show` 返回该条目的详情，笔记位于 `entries` 字段。[写入第一条笔记](docs/usage.md#检索和手动写入)
+
+### 用 Codex 自动记录
+
+1. 安装后新开 Codex 会话，提供一个 DOI、arXiv 编号或本地 PDF，并提出一个具体的阅读问题。归档 PDF 需要 Poppler 的 `pdfinfo`。
+2. 在网页的「文献」中找到该条目，打开「笔记」，再通过来源入口回到本次讨论。
+3. 下次继续讨论时，请 Codex 先回查 PaperTrail 中的记录。
 
 <details>
-<summary>展开旧会话导入提示词</summary>
+<summary>展开旧会话补录提示词</summary>
 
-填好目标库和会话范围再粘贴。可使用会话 ID、已导出的文件，或一个可核对的时间区间加项目目录。
+补录旧会话时，先填好下方两项。
 
 ```text
-请用我指定的旧会话初始化 PaperTrail。
-目标文献库：[库名或绝对数据库路径]
-会话范围：[会话 ID、导出的文件，或带时区的日期范围与项目目录]
-
-先核对连接的库、当前记录偏好和可读取的会话范围。只读取我指定的会话。按 PaperTrail Skill 提取实际提及或讨论过的论文、具体阅读发现、明确的课题关联，以及确有比较证据的共享综述。已有 DOI、arXiv 编号或本库条目时先检索复用。记录保留原平台、会话 ID、已知轮次、原始日期和出处。只在有明确证据时记录结论、已读完状态和课题归属。
-
-把符合条件的内容写入目标库。每条观察使用由来源会话和轮次或观察位置组成的稳定 event_key，重跑时复用原键。目标库或来源平台与当前 MCP 不同时，用指向该库和原平台的连接，或对 CLI 明确指定数据库和平台。已有笔记和用户修订要保留，只在能核对完整上下文时更新既有会话概括。将可核实的讨论时间传入 occurred_at，优先使用带时区的时间戳。只有日期时使用 YYYY-MM-DD，按本库报告时区归期。来源时间未知时省略该字段。
-
-完成后回读样例并汇报新增、复用、跳过的数量，以及无法读取的来源。需要的数据不在授权范围内或无法访问时，列出缺口，我可以再指定会话或提供导出。
+请按 PaperTrail Skill 补录旧会话。目标库为[库名或绝对数据库路径]，会话范围为[会话 ID、导出文件，或带时区的日期范围与项目目录]。
+先核对目标库、记录偏好和可读取范围。只读取指定会话，按证据记录文献、阅读发现、课题关联及跨文献综述，检索并复用已有条目，保留用户修订。保留原平台、会话 ID、已知轮次和出处。
+用来源会话和轮次或观察位置生成稳定的 event_key，重跑时复用原键。核实讨论时间后用带时区的时间戳或日期填入 occurred_at。通过指向目标库的连接按原平台写入，回读样例并汇报新增、复用、跳过及无法读取的来源。
 ```
 
 </details>
 
-## 先体验演示库
+### 先体验演示库
 
-先[获取源码](#获取源码)，再用 Python 3.11 或更高版本从仓库根目录启动演示库。演示直接使用仓库中的代码和数据，可跳过 `install.py` 和 Agent 登录。
+在仓库根目录运行对应命令。演示可直接启动，无需安装或登录 Agent。
 
 ```bash
 python3 -B papertrail/cli.py --database demo/library.sqlite3 web --port 8768
 ```
 
-在 Windows PowerShell 中运行以下命令。
-
 ```powershell
 py -3 -X utf8 -B .\papertrail\cli.py --database .\demo\library.sqlite3 web --port 8768
 ```
 
-保持终端开启，在浏览器打开终端打印的[演示库地址](http://127.0.0.1:8768/)，或直接查看下面的示例。浏览完按 `Ctrl+C` 停止服务。
+终端显示 `PaperTrail http://127.0.0.1:8768/` 后，打开[演示库](http://127.0.0.1:8768/)。试改内容前，可把数据库与相邻的 `library.sqlite3.files` 一起复制，再从副本启动。[演示导览与更新方法](demo/README.md)
 
-| 示例 | 启动本地服务后可打开的入口 |
-| --- | --- |
-| HotpotQA 支持句与回答预测 | [本地 PDF 第 7 页](http://127.0.0.1:8768/files/4ac04d526dfdf4a2549e4a7fcebe0c55a8ff0071b61ea53615e49c3a778f907c.pdf#page=7) · [图 3 笔记](http://127.0.0.1:8768/?tab=papers&id=4&view=notes&note=18) |
-| DPR 检索结果对比 | [本地 PDF 第 5 页](http://127.0.0.1:8768/files/2abfc7991519be2b8ce30215905516fdb593218b7bf59e50ece0d8a088a7c4d5.pdf#page=5) · [表 2 笔记](http://127.0.0.1:8768/?tab=papers&id=2&view=notes&note=19) · [检索基线综述](http://127.0.0.1:8768/?tab=papers&id=2&view=notes&card=1) |
-| 日志与报告 | [PDF 归档清单](http://127.0.0.1:8768/?tab=journal&view=total&metric=pdfs#report-list) · [2026 年 12 月 7 日所在周的周报](http://127.0.0.1:8768/?tab=journal&view=week&date=2026-12-07) |
+## 配置与接口
 
-想试改内容时，可一起复制数据库和相邻的 `library.sqlite3.files` 目录，再从副本启动。
+- **CLI**。用 `papertrail --help` 查看命令，用 `settings` 查看当前库配置。指定库时，把 `--database <路径>` 放在子命令前。若命令不在 `PATH` 中，使用安装器打印的 CLI 路径。[命令行与接入指南](docs/usage.md)
+- **MCP**。安装器默认配置 Codex 的本地 MCP、Skill 和触发指引。常用工具有 `get_settings`、`search`、`show` 和 `record`。Linux 上已有 dsh Web profile 时也可选装 dsh Web 接入，需要为系统 Python 安装 PyYAML。[宿主支持表](docs/harnesses.md#当前状态) · [dsh Web 接入](docs/usage.md#dsh-web-接入) · [PaperTrail Skill](papertrail/SKILL.md)
 
-## 从哪里看
+### 数据和备份
 
-| 入口 | 用来做什么 |
-| --- | --- |
-| 文献 | 查作者摘要、原文和归档 PDF，查看阅读状态、会话、分类笔记、共享综述和关联课题 |
-| 课题 | 围绕子问题整理证据，从课题地图打开原笔记和判断变化 |
-| 日志 | 查最近操作、按周期回顾阅读和产出，在总览的事务清单中查看和处理事项 |
-| 设置 | 管理外观、Agent 自动记录、报告偏好和文献库，在「关于」查看维护者与版权 |
+- 在「设置 → 文献库」可新建库、设为主库、修改库名和记录偏好。安装器配置的 Agent 连接跟随主库，切换网页顶栏的浏览库时仍写入主库。手动使用 `--database` 的连接始终访问指定库。[管理文献库与升级步骤](docs/usage.md#管理文献库)
+- Linux 初始主库为 `~/.local/share/papertrail/library.sqlite3`，Windows 为 `%LOCALAPPDATA%\PaperTrail\library.sqlite3`。已有探针库沿用原路径，以安装器输出为准。
+- 在「设置 → 本地存储与接入」选择「备份文献库（含 PDF）」，下载数据库和归档 PDF。恢复时将 ZIP 解压到新目录。[备份与恢复步骤](docs/usage.md#备份和恢复一个库)
 
-文献检索也覆盖作者摘要和中文译文。点击网页结果中的摘要片段可跳到对应语言。笔记、文献和综述支持自定义标签及网页修订，笔记和综述可引用本库图片。
+## 常见问题
 
-周报、月报和年报显示本期新增和关闭事项，总览显示当前处理状态。Agent 可根据统计和现有正文辅助撰写报告。报告的 Markdown 排版使用 `markdown-it-py`，在 Debian 或 Ubuntu 上可安装 `python3-markdown-it`。
+- **关闭 PaperTrail 网页或重启电脑后，还能自动记录吗？** PaperTrail 网页可以保持关闭，已有记录保存在本机。重启后，打开 Codex，或启动 dsh Web 并进入会话。接入完成的宿主会启动本地 MCP，阅读讨论触发 Skill 时可继续记录。
+- **其他宿主支持自动记录吗？** Claude Code、ZCode 和 Antigravity 在临时配置中验证过自动记录，适配暂缓。OpenCode 和 Gemini CLI 暂无实测记录。[宿主支持表](docs/harnesses.md#当前状态)
+- **网页端口被占用？** 启动时在 `web` 后加 `--port 8766`，再打开终端打印的地址。
+- **Codex 会话里没有自动记录？** 新开会话，按提示批准写入，再到目标库的「设置 → 本地存储与接入」核对状态。「MCP 已连通」表示工具已调用，「自动记录已验证」表示真实会话已写入并保留原生会话 ID。也可运行 `papertrail doctor`。[接入检查](docs/usage.md#检查本机接入) · [工具权限](docs/usage.md#codex-工具权限)
+- **报告需要什么依赖？** `markdown-it-py` 提供 Markdown 排版，在 Debian 或 Ubuntu 上可安装 `python3-markdown-it`。Windows 安装步骤同时安装报告时区所需的 `tzdata`。
 
-![HotpotQA 文献详情中的本地 PDF 入口、论文摘要与关联记录](docs/images/local-pdf.webp)
+## 贡献指南
 
-## 数据和备份
+反馈问题时，请附复现步骤、预期行为和实际结果。提交补丁前，可在独立测试库验证。[完整贡献指南](CONTRIBUTING.md)
 
-- Linux 默认数据库为 `~/.local/share/papertrail/library.sqlite3`，原有探针数据库会沿用原路径。Windows 默认数据库为 `%LOCALAPPDATA%\PaperTrail\library.sqlite3`。安装器会打印实际路径。
-- 在「设置 → 本地存储与接入」选择「备份文献库（含 PDF）」，可一次下载数据库与归档 PDF。将 ZIP 解压到新目录即可打开恢复的库。也可单独导出 SQLite 快照，插图保存在数据库内。[备份与恢复步骤](docs/usage.md#备份和恢复一个库)
-- 网页顶栏可在已登记的库之间切换。在「设置 → 文献库」可修改库名和记录偏好，也可移除或恢复库。Agent 仍读写其 MCP 连接指向的库。
+维护者为一杯为品。[GitHub](https://github.com/INKEM) · [邮箱](mailto:inkemspace@foxmail.com) · [博客](https://www.inkem.space/)
 
-## 贡献与版权
+## 许可证
 
-欢迎反馈阅读记录、检索、来源跳转和报告中的实际问题。请附上复现步骤和预期行为。提交补丁前可按 [贡献指南](CONTRIBUTING.md) 在独立测试库验证。
-
-维护者是一杯为品。[GitHub](https://github.com/INKEM) · [邮箱](mailto:inkemspace@foxmail.com) · [博客](https://www.inkem.space/)
-
-© 2026 一杯为品。项目代码和文档采用 [MIT 许可证](LICENSE)。头像和第三方组件的授权见 [版权与许可声明](NOTICE.md)。
+© 2026 一杯为品。项目代码和文档采用 [MIT 许可证](LICENSE)。头像、第三方组件和演示素材的授权见[版权与许可声明](NOTICE.md)。

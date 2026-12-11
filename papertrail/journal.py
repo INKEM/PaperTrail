@@ -1648,13 +1648,35 @@ def harness_status(label, pending, value, tz):
     )
 
 
-def library_panel(db, context, token, section, confirm, library_error):
+def library_panel(db, context, token, section, action, error):
     current, available, removed = context
+    primary = available[0]
     rules = libraries.rules(db)
     hidden = "" if section == "library" else " hidden"
+    settings_url = current.url + "?tab=settings&section=library"
+    hidden_token = f'<input type="hidden" name="token" value="{esc(token)}">'
+    options = "".join(
+        f'<option value="{esc(entry.key)}"'
+        + (" selected" if entry.key == primary.key else "")
+        + f">{esc(entry.name)}</option>"
+        for entry in available
+    )
     body = (
         f'<section role="tabpanel" id="panel-library" aria-labelledby="tab-library"{hidden}>'
-        '<h2>文献库</h2><div class="settings-card">'
+        "<h2>文献库</h2>"
+        "<p>日常阅读集中在主库，用课题和标签整理。领域差异明显，或需要按研究阶段分开回顾时，可以新建独立库。</p>"
+        + (f'<p role="alert">{esc(error)}</p>' if error else "")
+        + '<div class="settings-card">'
+        '<div class="library-setting library-management"><h3><label for="primary-library">主库</label></h3>'
+        "<p>默认网页入口和安装器配置的 Agent 连接使用主库。日常浏览可在顶栏切换，主库适合长期固定。</p>"
+        f'<form class="library-controls" method="post" action="/library">{hidden_token}'
+        f'<select id="primary-library" name="primary">{options}</select>'
+        '<button name="action" value="primary">保存主库</button></form></div>'
+        '<div class="library-setting library-management"><h3><label for="new-library-name">新建文献库</label></h3>'
+        f'<form class="library-controls" method="post" action="/library">{hidden_token}'
+        '<input id="new-library-name" name="name" type="text" placeholder="库名" maxlength="80" required>'
+        '<button name="action" value="create">新建文献库</button></form></div></div>'
+        '<h3>当前文献库</h3><div class="settings-card">'
         f'<div class="library-setting"><h3>{esc(current.name)}</h3><small class="storage-path">{esc(current.path)}</small>'
         f"{edit_button('library-name', current.key, '库名')}</div>"
         '<div class="library-setting"><h3>本库记录偏好</h3>'
@@ -1671,31 +1693,43 @@ def library_panel(db, context, token, section, confirm, library_error):
         for entry in removed:
             body += (
                 f'<form class="library-setting library-restore" method="post" action="/library">'
-                f'<input type="hidden" name="token" value="{esc(token)}">'
+                f"{hidden_token}"
                 f'<span>{esc(entry.name)}</span><button name="restore" value="{esc(entry.key)}">恢复</button></form>'
             )
         body += "</div>"
-    if len(available) > 1:
-        body += '<div class="library-delete">'
-        if confirm:
-            body += (
-                f'<form method="post" action="/library">'
-                f'<input type="hidden" name="token" value="{esc(token)}">'
-                f"<h3>删除「{esc(current.name)}」</h3>"
-                "<p>此库将从可用列表移除，原文件可通过「已删除的文献库」恢复使用。</p>"
-                f'<label>输入库名确认<input name="confirm_name" autocomplete="off" required></label>'
-                + (f'<p role="alert">{esc(library_error)}</p>' if library_error else "")
-                + link(current.url + "?tab=settings&section=library", "取消")
-                + '<button class="danger" type="submit">删除文献库</button></form>'
+    body += '<div class="library-delete">'
+    if action == "reset" or (action == "remove" and current.key != primary.key):
+        backup_link = ""
+        if action == "reset":
+            from library import reset_version
+
+            title, description = (
+                "重置文献库",
+                "将清空本库的文献、笔记、归档 PDF、课题和报告，同时保留库名与记录偏好。重置无法撤销。",
             )
+            backup_link = link(
+                current.url + "?export=backup", "先下载备份", glyph="download"
+            )
+            hidden_token += f'<input type="hidden" name="reset_version" value="{esc(reset_version(db))}">'
         else:
-            body += link(
-                current.url + "?tab=settings&section=library&delete=1",
+            title, description = (
                 "删除文献库",
-                "danger",
+                "此库将从可用列表移除，原文件可通过「已删除的文献库」恢复使用。",
             )
-        body += "</div>"
-    return body + "</section>"
+        body += (
+            f'<form method="post" action="/library">{hidden_token}'
+            f"<h3>{title}「{esc(current.name)}」</h3><p>{description}</p>{backup_link}"
+            '<label>输入库名确认<input name="confirm_name" autocomplete="off" required></label>'
+            + link(settings_url, "取消")
+            + f'<button class="danger" name="action" value="{action}">{title}</button></form>'
+        )
+    else:
+        body += link(settings_url + "&library_action=reset", "重置文献库", "danger")
+        if current.key != primary.key:
+            body += link(
+                settings_url + "&library_action=remove", "删除文献库", "danger"
+            )
+    return body + "</div></section>"
 
 
 def palette_setting(current):
@@ -1725,8 +1759,9 @@ def settings_page(
     draft=None,
     timezone_error="",
     library_context=None,
-    confirm=False,
+    library_action="",
     library_error="",
+    library_notice="",
     removed=False,
 ):
     section = settings_section(section)
@@ -1741,6 +1776,13 @@ def settings_page(
     )
     if removed:
         body += '<p class="saved" role="status">文献库已删除，可从列表恢复。</p>'
+    notice = {
+        "primary": "主库已更新。下一轮文献讨论将使用新主库。",
+        "reset": "文献库已重置。",
+        "reset-pdfs": "文献库已重置，部分归档 PDF 未能从磁盘移除。",
+    }.get(library_notice)
+    if notice:
+        body += f'<p class="saved" role="status">{notice}</p>'
     sidebar = '<nav class="settings-tabs" role="tablist" aria-orientation="vertical" aria-label="设置分类">'
     category_icons = {
         "reading": "book-open",
@@ -1859,7 +1901,9 @@ def settings_page(
         )
         + "保存</button></form>"
         + (
-            library_panel(db, library_context, token, section, confirm, library_error)
+            library_panel(
+                db, library_context, token, section, library_action, library_error
+            )
             if library_context
             else ""
         )

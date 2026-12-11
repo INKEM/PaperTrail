@@ -7,6 +7,7 @@ from contextlib import closing, contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
+from uuid import uuid4
 
 shared_settings = ContextVar("shared_settings", default=None)
 SCHEMA = """
@@ -72,10 +73,35 @@ def entries(path, *, deleted=False):
         return [
             Entry(r["key"], r["name"], Path(r["path"]), bool(r["deleted"]))
             for r in db.execute(
-                "SELECT * FROM libraries WHERE deleted=? ORDER BY key<>'main',rowid",
+                """SELECT * FROM libraries WHERE deleted=?
+                   ORDER BY key<>coalesce((SELECT value FROM preferences
+                         WHERE key='primary_library'),'main'),rowid""",
                 (int(deleted),),
             )
         ]
+
+
+def primary_key(db):
+    return db.execute(
+        """SELECT key FROM libraries WHERE deleted=0
+           ORDER BY key<>coalesce((SELECT value FROM preferences
+                 WHERE key='primary_library'),'main'),rowid LIMIT 1"""
+    ).fetchone()[0]
+
+
+def set_primary(path, key):
+    with connect(path) as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute(
+            "SELECT path FROM libraries WHERE key=? AND deleted=0", (key,)
+        ).fetchone()
+        if not row or not Path(row["path"]).is_file():
+            raise ValueError("请选择文件可用的文献库作为主库")
+        db.execute(
+            """INSERT INTO preferences VALUES('primary_library',?)
+               ON CONFLICT(key) DO UPDATE SET value=excluded.value""",
+            (key,),
+        )
 
 
 def entry_for(path, database):
@@ -99,6 +125,10 @@ def initialize(path, default, demo=None):
         db.executescript(SCHEMA)
         db.execute("BEGIN IMMEDIATE")
         if db.execute("SELECT 1 FROM libraries LIMIT 1").fetchone():
+            db.execute(
+                "INSERT OR IGNORE INTO preferences VALUES('primary_library',?)",
+                (primary_key(db),),
+            )
             return
         db.execute(
             "INSERT INTO libraries(key,name,path) VALUES('main','主库',?)",
@@ -147,6 +177,24 @@ def register(path, key, name, database):
         )
 
 
+def create(path, directory, name):
+    from library import library
+
+    name = clean_name(name)
+    key = f"lib-{uuid4().hex}"
+    directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+    database = (directory / f"{key}.sqlite3").resolve()
+    database.touch(mode=0o600, exist_ok=False)
+    try:
+        with library(database):
+            pass
+        register(path, key, name, database)
+    except Exception:
+        database.unlink(missing_ok=True)
+        raise
+    return Entry(key, name, database)
+
+
 def rename(path, key, name, previous):
     with connect(path) as db:
         if not db.execute(
@@ -164,6 +212,8 @@ def remove(path, key, confirmation):
             <= 1
         ):
             raise ValueError("至少保留一个文献库")
+        if key == primary_key(db):
+            raise ValueError("请先将另一文献库设为主库")
         if not db.execute(
             "UPDATE libraries SET deleted=1 WHERE key=? AND name=? AND deleted=0",
             (key, confirmation),

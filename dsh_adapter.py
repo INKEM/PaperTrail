@@ -29,8 +29,7 @@ def install_web(skill, database):
             "args": [
                 "-B",
                 str(skill / "server.py"),
-                "--database",
-                str(database),
+                "--main-library",
                 "--platform",
                 "dsh",
             ],
@@ -44,8 +43,25 @@ def install_web(skill, database):
         or item.get("config", {}).get("serverName") == "papertrail"
     ]
     if installed and installed != [plugin]:
-        raise SystemExit("Existing dsh PaperTrail configuration differs")
-    if not installed:
+        legacy = plugin | {
+            "config": plugin["config"]
+            | {
+                "args": [
+                    "-B",
+                    str(skill / "server.py"),
+                    "--database",
+                    str(database),
+                    "--platform",
+                    "dsh",
+                ],
+            },
+        }
+        old_block = yaml.safe_dump([{"insert": [legacy]}], sort_keys=False)
+        new_block = yaml.safe_dump([{"insert": [plugin]}], sort_keys=False)
+        if installed != [legacy] or previous.count(old_block) != 1:
+            raise SystemExit("Existing dsh PaperTrail configuration differs")
+        replace_text(patch, previous, previous.replace(old_block, new_block, 1))
+    elif not installed:
         base = previous if entries else re.sub(r"(?m)^\s*\[\]\s*$", "", previous)
         updated = base + "\n" + yaml.safe_dump([{"insert": [plugin]}], sort_keys=False)
         if yaml.load(updated, Loader=yaml.BaseLoader) != entries + [

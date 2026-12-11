@@ -94,21 +94,31 @@ def configuration(platform, database):
         args = config["args"]
         if not isinstance(args, list) or not all(isinstance(arg, str) for arg in args):
             raise ValueError
-        target = next(
-            (arg.partition("=")[2] for arg in args if arg.startswith("--database=")),
-            None,
-        )
-        if target is None:
-            target = args[args.index("--database") + 1]
-        if not target or not Path(target).is_absolute():
-            return path, "请在 MCP 配置中指定数据库的绝对路径"
+        follows_main = "--main-library" in args
+        if follows_main:
+            from library import default_database
+
+            target = str(default_database().resolve())
+        else:
+            target = next(
+                (
+                    arg.partition("=")[2]
+                    for arg in args
+                    if arg.startswith("--database=")
+                ),
+                None,
+            )
+            if target is None:
+                target = args[args.index("--database") + 1]
+            if not target or not Path(target).is_absolute():
+                return path, "请在 MCP 配置中指定数据库的绝对路径"
         if Path(target).resolve() != Path(database).resolve():
             return path, f"配置指向其他库 · {target}"
         if "record" in config.get("disabled_tools", []) or (
             "enabled_tools" in config and "record" not in config["enabled_tools"]
         ):
             return path, "配置指向本库，但 record 工具未启用"
-        return path, "配置指向本库"
+        return path, "配置指向本库 · 主库" if follows_main else "配置指向本库"
     except FileNotFoundError:
         return path, "未检测到接入配置"
     except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError):
