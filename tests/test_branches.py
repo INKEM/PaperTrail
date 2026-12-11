@@ -37,6 +37,21 @@ class BranchTests(unittest.TestCase):
         with library(self.path, readonly=True) as db:
             return page(db, self.path, {k: [str(v)] for k, v in args.items()})
 
+    def test_backdated_question_uses_source_date_in_history_and_report(self):
+        data = self.write(
+            "old", question="历史问题", occurred_at="2021-06-20T09:00:00Z"
+        )
+        change = self.detail(data["branch_id"])["history"][0]
+        self.assertEqual(change["at"], "2021-06-20T09:00:00+00:00")
+        report = call(
+            self.path,
+            {
+                "name": "read_report",
+                "arguments": {"view": "month", "date": "2021-06-20"},
+            },
+        )
+        self.assertEqual(report["metrics"]["active"]["count"], 1)
+
     def test_question_only_retry_and_conflicting_updates(self):
         create = self.write("a", question="何时取证？", pending="尚待阅读")
         bid = create["branch_id"]

@@ -89,7 +89,7 @@ CREATE TABLE IF NOT EXISTS notes(
  kind TEXT NOT NULL, note TEXT NOT NULL, stage TEXT NOT NULL, origin TEXT NOT NULL,
  locator TEXT, version INTEGER, platform TEXT NOT NULL, session_id TEXT NOT NULL,
  turn_id TEXT, cwd TEXT NOT NULL, recorded_at TEXT NOT NULL, event_key TEXT NOT NULL,
- project_id INTEGER REFERENCES projects, legacy_id INTEGER UNIQUE, recommendation TEXT,
+ project_id INTEGER REFERENCES projects, legacy_id INTEGER UNIQUE, recommendation TEXT, ingested_at TEXT,
  UNIQUE(platform,session_id,event_key));
 CREATE INDEX IF NOT EXISTS notes_by_paper ON notes(paper_id,id);
 CREATE VIEW IF NOT EXISTS sessions AS
@@ -155,7 +155,7 @@ def _open_library(path, *, readonly):
                 db.execute(statement)
         for table, fields in (
             ("papers", ("year", "venue", "edited_at")),
-            ("notes", ("recommendation",)),
+            ("notes", ("recommendation", "ingested_at")),
             ("reading_entries", ("title",)),
         ):
             columns = {r["name"] for r in db.execute(f"PRAGMA table_info({table})")}
@@ -311,6 +311,8 @@ def capture(
     finished_confirmed=False,
     platform="codex",
     timestamp=None,
+    occurred_at=None,
+    automatic=False,
     legacy_id=None,
     topic=None,
     relation=None,
@@ -334,6 +336,10 @@ def capture(
             raise ValueError("Supply the reason the agent recommended this paper")
     # Preserve implicit retry keys for mentions created before the stage rename.
     input_stage = "mentioned" if stage == "undiscussed" else stage
+    if occurred_at is not None:
+        if automatic:
+            raise ValueError("历史补录请省略 automatic")
+        occurred_at = activity.discussion_time(db, occurred_at)
     stage = LEGACY_STAGES.get(stage, stage)
     if (
         stage not in STAGES
@@ -363,6 +369,8 @@ def capture(
         signature = [turn_id, key or paper, kind, input_stage, locator, note]
         if recommendation:
             signature.append(recommendation)
+        if occurred_at:
+            signature.append(occurred_at)
         event_key = hashlib.sha256(json.dumps(signature).encode()).hexdigest()
     prior = db.execute(
         "SELECT id,paper_id FROM notes WHERE platform=? AND session_id=? AND event_key=?",
@@ -397,17 +405,29 @@ def capture(
         ).lastrowid
     for identifier in keys:
         db.execute("INSERT OR IGNORE INTO identifiers VALUES (?,?)", (identifier, pid))
+    rank = STAGE_RANK[stage]
+    if (
+        occurred_at
+        and db.execute(
+            """SELECT 1 FROM activity_events WHERE paper_id=? AND kind IN ('manual_stage','manual_finish')
+           AND status='ok' AND julianday(at)>julianday(?) LIMIT 1""",
+            (pid, occurred_at),
+        ).fetchone()
+    ):
+        # The observation still counts in its historical period. Keep the reader's later status.
+        rank = 0
     db.execute(
         """UPDATE papers SET stage=max(stage,?), title=coalesce(?,title), authors=coalesce(?,authors),
                   year=coalesce(?,year), venue=coalesce(?,venue), candidate=min(candidate,?) WHERE id=?""",
-        (STAGE_RANK[stage], title, authors, year, venue, int(candidate), pid),
+        (rank, title, authors, year, venue, int(candidate), pid),
     )
     project = None
     if kind == "project_reference":
         project = projects.project_id(db, cwd)
     elif any((topic, topic_summary, relation, reason, ambiguous)):
         raise ValueError("Project fields require project_reference")
-    recorded_at = timestamp or datetime.now(timezone.utc).isoformat()
+    ingested_at = timestamp or datetime.now(timezone.utc).isoformat()
+    recorded_at = occurred_at or ingested_at
     values = (
         pid,
         paper,
@@ -426,17 +446,20 @@ def capture(
         project,
         legacy_id,
         recommendation,
+        ingested_at,
     )
     result = db.execute(
         """INSERT INTO notes(paper_id,paper_input,kind,note,stage,origin,locator,version,platform,
-                           session_id,turn_id,cwd,recorded_at,event_key,project_id,legacy_id,recommendation)
-                           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                           session_id,turn_id,cwd,recorded_at,event_key,project_id,legacy_id,recommendation,ingested_at)
+                           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         values,
     )
     if category:
         reading.add_entry(
             db, result.lastrowid, category, note, origin, locator, note_title
         )
+    if automatic:
+        harnesses.observe(db, platform, automatic=True)
     if project is not None:
         pending = projects.assign(
             db,
@@ -465,6 +488,7 @@ def capture(
                 topic,
                 topic_summary,
                 platform=platform,
+                occurred_at=occurred_at,
                 session_id=session_id,
                 turn_id=turn_id or event_key,
                 event_key=event_key,
@@ -593,6 +617,8 @@ def show(db, paper):
     ]
     for note in item["notes"]:
         note["stage"] = LEGACY_STAGES.get(note["stage"], note["stage"])
+        note["occurred_at"] = note["recorded_at"]
+        note["ingested_at"] = note.get("ingested_at") or note["recorded_at"]
     item["links"] = projects.links(db, pid)
     item["entries"], item["sessions"] = reading.paper_reading(db, pid)
     return item

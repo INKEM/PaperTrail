@@ -52,7 +52,16 @@ FIELDS = ("question", "scope", "understanding", "pending")
 INPUT = obj(
     {
         **dict.fromkeys(
-            ("cwd", "topic", "session_id", "turn_id", "event_key", "reason", *FIELDS),
+            (
+                "cwd",
+                "topic",
+                "session_id",
+                "turn_id",
+                "event_key",
+                "reason",
+                "occurred_at",
+                *FIELDS,
+            ),
             TEXT,
         ),
         "branch_id": ID,
@@ -277,6 +286,7 @@ def apply_change(db, platform, data):
     ):
         raise ValueError("Supply a changed judgment, evidence or relation")
     revision = row["revision"] + 1
+    occurred_at = activity.discussion_time(db, data.get("occurred_at"))
     db.execute(
         "UPDATE branches SET question=?,scope=?,understanding=?,pending=?,revision=? WHERE id=?",
         (*snapshot.values(), revision, branch_id),
@@ -288,10 +298,11 @@ def apply_change(db, platform, data):
         snapshot["pending"],
         data.get("follow_up"),
         reader=platform == "web",
+        at=occurred_at,
     )
     cid = db.execute(
-        """INSERT INTO branch_changes(branch_id,revision,platform,session_id,turn_id,event_key,reason,snapshot)
-        VALUES (?,?,?,?,?,?,?,?)""",
+        """INSERT INTO branch_changes(branch_id,revision,platform,session_id,turn_id,event_key,reason,snapshot,at)
+        VALUES (?,?,?,?,?,?,?,?,coalesce(?,strftime('%Y-%m-%dT%H:%M:%fZ','now')))""",
         (
             branch_id,
             revision,
@@ -301,6 +312,7 @@ def apply_change(db, platform, data):
             key,
             data["reason"],
             json.dumps(snapshot, ensure_ascii=False),
+            occurred_at,
         ),
     ).lastrowid
     for point in data.get("evidence", []):
@@ -326,6 +338,7 @@ def apply_change(db, platform, data):
         db,
         "branch",
         {"text": data["reason"], "branch_id": branch_id, "revision": revision},
+        occurred_at=occurred_at,
         topic_id=row["topic_id"],
         platform=platform,
         session_id=sid,

@@ -75,6 +75,7 @@ INPUT = obj(
                 "decision",
                 "pending",
                 "parent_dimension",
+                "occurred_at",
             ],
             TEXT,
         ),
@@ -120,6 +121,7 @@ def save(db, platform, data):
     from library import capture, paper_id
 
     validate(INPUT, data)
+    occurred_at = activity.discussion_time(db, data.get("occurred_at"))
     cwd = data["cwd"]
     if not Path(cwd).is_absolute():
         raise ValueError("Supply the absolute workspace directory")
@@ -231,6 +233,7 @@ def save(db, platform, data):
                 kind="mention",
                 turn_id=data.get("turn_id") or data["event_key"],
                 stage="reading",
+                occurred_at=occurred_at,
                 note=f"参与文献对比与综述《{data['title']}》",
             )["note_id"]
         )
@@ -285,6 +288,7 @@ def save(db, platform, data):
         old["pending"] if old else "",
         data.get("pending"),
         data.get("follow_up"),
+        at=occurred_at,
     )
     activity.log(
         db,
@@ -300,6 +304,7 @@ def save(db, platform, data):
         },
         platform=platform,
         session_id=key[1],
+        occurred_at=occurred_at,
         turn_id=data.get("turn_id") or data["event_key"],
         topic_id=topic_id,
         card_id=cid,

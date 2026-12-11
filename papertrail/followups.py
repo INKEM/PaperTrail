@@ -42,7 +42,7 @@ def stored(db):
     return {}
 
 
-def track(db, source, previous, pending, details=None, *, reader=False):
+def track(db, source, previous, pending, details=None, *, reader=False, at=None):
     """Keep existing entries and let new agent observations qualify explicitly."""
     before = db.execute(
         "SELECT admitted,state FROM followups WHERE source=?", (source,)
@@ -72,13 +72,13 @@ def track(db, source, previous, pending, details=None, *, reader=False):
     ).fetchone()
     admitted = bool(pending and (row is None or row["admitted"]))
     if admitted and not previously_admitted:
-        record_event(db, source, "added", pending)
+        record_event(db, source, "added", pending, at=at)
     elif (
         previously_admitted
         and not pending
         and (before is None or before["state"] in ("open", "deferred"))
     ):
-        record_event(db, source, "closed", "已解决 · " + previous)
+        record_event(db, source, "closed", "已解决 · " + previous, at=at)
     return admitted
 
 

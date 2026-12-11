@@ -77,6 +77,7 @@ def summarize_session(
     summary,
     basis="conversation",
     turn_id=None,
+    occurred_at=None,
 ):
     if basis not in ("conversation", "notes") or not all(
         s.strip() for s in (session_id, event_key, title, summary)
@@ -97,6 +98,7 @@ def summarize_session(
             db,
             "summary",
             {"text": title},
+            occurred_at=occurred_at,
             platform=platform,
             session_id=session_id,
             event_key=event_key,

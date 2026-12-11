@@ -86,7 +86,7 @@ TOOLS = {
         ),
         tool(
             "search",
-            "Search papers by query, or supply an exact tag to return matching objects and current contents. For tag search optionally filter kind: paper, note, card, comparison or review.",
+            "Search papers by query, including original and translated abstracts with matching snippets. Or supply an exact tag with optional kind: paper, note, card, comparison or review.",
             "",
             "query tag kind",
         ),
@@ -101,13 +101,13 @@ TOOLS = {
             "describe_topic",
             "Update a known topic summary when its goals change.",
             "cwd topic summary",
-            "session_id turn_id event_key",
+            "session_id turn_id event_key occurred_at",
         ),
         tool(
             "summarize_session",
             "Refresh the summary of the whole current conversation, shared by all its papers. Reuse event_key on retry.",
             "session_id event_key title summary",
-            "turn_id",
+            "turn_id occurred_at",
         ),
         tool(
             "set_abstract",
@@ -125,7 +125,7 @@ TOOLS = {
             "record",
             "Record one sourced observation or agent recommendation. Set automatic only for current-session capture triggered by the Skill without an explicit filing request, using the native session ID. For a categorized reading note, supply note_title as its heading and note as its full body (multiple paragraphs are supported). title is the publication title. Use recommendation for its one-sentence rationale and undiscussed for a shortlist. Reuse the same event_key for a retry.",
             "paper note cwd session_id event_key",
-            "stage kind origin locator turn_id title authors year venue recommendation alias finished_confirmed topic relation reason ambiguous topic_summary pdf_path category note_title automatic",
+            "stage kind origin locator turn_id title authors year venue recommendation alias finished_confirmed topic relation reason ambiguous topic_summary pdf_path category note_title automatic occurred_at",
             {
                 "category": list(CATEGORIES),
                 "stage": STAGES,
@@ -137,6 +137,11 @@ TOOLS = {
     ]
 }
 
+
+TOOLS["record"]["inputSchema"]["properties"]["occurred_at"]["description"] = (
+    "Historical discussion time from the source: ISO 8601 with offset, or YYYY-MM-DD "
+    "in the library's report timezone. Omit for live observations."
+)
 
 TOOLS["store_figure"] = tool(
     "store_figure",
@@ -388,9 +393,7 @@ def dispatch(database, params, platform="codex"):
         ):
             raise ValueError(f"Invalid {key}")
     if name == "record":
-        fields = dict(args)
-        fields.pop("automatic", None)
-        return record(database, platform=platform, **fields)
+        return record(database, platform=platform, **args)
     with library(
         database,
         readonly=name
@@ -456,14 +459,9 @@ def handle(database, message, platform="codex"):
         except (ValueError, TypeError, sqlite3.Error, OSError) as exc:
             result = {"isError": True, "content": [{"type": "text", "text": str(exc)}]}
         else:
-            automatic = (
-                name == "record"
-                and params["arguments"].get("automatic") is True
-                and value.get("note_id") is not None
-            )
             try:
                 with library(database) as db:
-                    harnesses.observe(db, platform, automatic=automatic)
+                    harnesses.observe(db, platform)
             except (sqlite3.Error, OSError):
                 # A read-only library can still serve MCP queries.
                 print(

@@ -622,10 +622,13 @@ button.copy-session:hover { background:var(--wash) }
 .content-editor[open] { display:grid; grid-template-rows:auto minmax(0,1fr) }
 .content-editor--wide { inline-size:min(56rem, calc(100% - 3rem)) }
 .content-editor::backdrop { background:rgb(12 22 20 / 48%) }
-.content-editor h2 {
-  margin: 0;
+.edit-heading, .figure-dialog h2 {
   padding: .85rem var(--editor-padding);
   border-block-end: 1px solid var(--rule);
+}
+.edit-heading > small { display:block; margin-block-start:.25rem }
+.content-editor h2 {
+  margin: 0;
   font-size: 1.25rem;
   line-height: 1.4;
 }

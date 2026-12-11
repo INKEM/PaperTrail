@@ -65,6 +65,23 @@ class ComparisonTests(unittest.TestCase):
             self.db, {"name": "save_comparison", "arguments": self.doc | updates}, "dsh"
         )
 
+    def test_imported_review_dates_its_participants_and_followup(self):
+        fields = {
+            "occurred_at": "2020-09-12T10:30:00Z",
+            "pending": "复核结果",
+            "follow_up": {"impact": "决定采用的方案", "next_step": "检查评估条件"},
+        }
+        self.save(**fields)
+        self.assertFalse(self.save(**fields)["updated"])
+        for day, count in (("2020-09-12", 1), ("2020-10-12", 0)):
+            metrics = call(
+                self.db,
+                {"name": "read_report", "arguments": {"view": "month", "date": day}},
+            )["metrics"]
+            self.assertEqual(metrics["card_new"]["count"], count)
+            self.assertEqual(metrics["transaction_added"]["count"], count)
+            self.assertEqual(metrics["read"]["count"], 2 * count)
+
     def test_projections_and_followup(self):
         first = self.save()
         self.assertEqual(first["revision"], 1)

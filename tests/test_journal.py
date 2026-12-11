@@ -529,6 +529,68 @@ class JournalTests(unittest.TestCase):
                 self.assertIn("日志视图", html)
             self.assertIn("推荐文献 2", model.recent({}))
 
+    def test_historical_record_keeps_ingestion_and_report_period_separate(self):
+        with library(self.path) as db:
+            activity.save_settings(db, {"timezone": "Asia/Shanghai"})
+        args = {
+            "paper": "历史记录样例",
+            "cwd": str(self.root),
+            "session_id": "s",
+            "event_key": "old",
+            "note": "旧讨论",
+            "stage": "reading",
+            "occurred_at": "2021-01-01",
+        }
+        record = {"name": "record", "arguments": args}
+        first = call(self.path, record)
+        original = call(
+            self.path, {"name": "show", "arguments": {"paper": first["paper"]}}
+        )["notes"][0]
+        self.assertFalse(call(self.path, record)["created"])
+        with self.assertRaisesRegex(ValueError, "讨论时间"):
+            call(
+                self.path,
+                {
+                    "name": "record",
+                    "arguments": args
+                    | {"event_key": "bad", "occurred_at": "2021-01-01T01:00:00"},
+                },
+            )
+        with library(self.path, readonly=True) as db:
+            note = show(db, first["paper"])["notes"][0]
+            self.assertEqual(note, original)
+            self.assertEqual(note["occurred_at"], "2020-12-31T16:00:00+00:00")
+            self.assertGreater(note["ingested_at"], note["occurred_at"])
+            report = Journal(db, self.path)
+            for view in ("week", "month", "year"):
+                self.assertEqual(
+                    report.read_report(view, "2021-01-01")["metrics"]["started"][
+                        "count"
+                    ],
+                    1,
+                )
+                self.assertEqual(
+                    report.read_report(view)["metrics"]["started"]["count"], 0
+                )
+            html = report.recent({"action": "read"})
+            self.assertIn("原讨论于 2021-01-01 00:00", html)
+            self.assertIn(report.now.isoformat(), html)
+        with library(self.path) as db:
+            set_reading_stage(db, first["paper"], "undiscussed")
+            capture(
+                db,
+                **(
+                    args
+                    | {
+                        "paper": first["paper"],
+                        "event_key": "second-old",
+                        "stage": "finished",
+                        "finished_confirmed": True,
+                    }
+                ),
+            )
+            self.assertEqual(show(db, first["paper"])["stage"], "undiscussed")
+
     def test_pdf_and_translation_prefs_for_both_platforms(self):
         for platform in ("codex", "dsh"):
             with self.subTest(platform=platform), patch("attachments.fill_metadata"):

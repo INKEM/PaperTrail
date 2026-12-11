@@ -1,28 +1,29 @@
-# Agent harness 接入审查
+# 宿主支持表
 
 [返回 README](../README.md)
 
 ## 当前状态
 
-| 接入方式 | 仓库已有实现 |
-| --- | --- |
-| Codex | Linux 和 Windows 安装器登记用户级本地 stdio MCP、安装 PaperTrail Skill 并写入触发指引。以 `CODEX_THREAD_ID` 归档同一会话的观察。 |
-| dsh Web | Linux 上使用 `install.py --dsh` 接入现有 Web profile，注册同一个 MCP server，使用 `DSH_SESSION_ID`。安装选项需要 PyYAML。 |
-| Claude Code | 可走通用接入流程并使用 `claude-code` 标识。配置写入和服务协议可分别验证，真实会话中的自动触发仍待验证。 |
-| 其他支持本地 stdio MCP 的 harness | 在自己的配置里启动共享服务并传入稳定的 `--platform` 标识，成功调用工具后自动登记。可执行本地命令的宿主也可以通过 CLI 手动读写指定库。 |
+Codex 是主要维护对象，日常回归覆盖安装、自动记录、跨会话查回和来源定位。dsh Web 保留 Linux 可选接入。其他宿主的结果对应下面记录的测试环境，适配暂缓。
 
-MCP 可以贯通检索和写入。自动记录还需要共享 Skill 的触发入口和可追溯的会话标识。历史初始化是另一条路径，由用户选定会话后，使用 harness 的合法读取能力或用户提供的导出。
+| 宿主 | 维护范围 | 安装器 | MCP 读写 | 自动记录 |
+| --- | --- | --- | --- | --- |
+| Codex | 主要维护 | Linux 和 Windows 默认接入，注册本地 MCP 并安装 Skill 与触发指引 | 已在本机 Codex 会话验证写入与跨会话查回 | 已验证自然讨论触发，来源使用 `CODEX_THREAD_ID`。[阶段验收](../ROADMAP.md#阶段-1--做出单平台阅读闭环) |
+| dsh Web | 保留可选接入 | Linux 上运行 `install.py --dsh`，需要已有 Web profile 和 PyYAML | 已验证复用库内文献并追加笔记 | 已验证自然讨论触发，来源使用 `DSH_SESSION_ID`。[本机验证](../ROADMAP.md#阶段-2-本机验证记录) |
+| Claude Code | 实测记录 | 无专用安装入口 | 已验证 Claude Code 2.1.337 搭配 DeepSeek 时可检索与写入 | 已验证阅读问题触发，写入自动记录标记和原生会话 ID |
+| ZCode | 实测记录 | 无专用安装入口 | 已验证 ZCode CLI 0.17.1 搭配 DeepSeek 时可读取设置、检索与写入 | 补充测试项目指引后，已验证写入自动记录标记和原生会话 ID |
+| Antigravity | 实测记录 | 无专用安装入口 | 已验证桌面端可读取设置、检索、写入笔记和保存会话摘要 | 已验证阅读问题触发，写入自动记录标记和原生会话 ID |
+| OpenCode | 未实测 | 无专用安装入口 | 未实测 | 未实测 |
+| Gemini CLI | 未实测 | 无专用安装入口 | 未实测 | 未实测 |
 
-在 [README 的通用接入提示词](../README.md#让当前-agent-宿主自行接入) 中指定现有库后，由目标宿主注册服务并按自己的机制加载 Skill。宿主标识由 1 至 64 个小写英文字母、数字和中间的连字符组成。使用已有的 `codex`、`dsh` 或 `claude-code` 会延续原有会话的来源标识。
+自动记录需要宿主在正常讨论中触发 PaperTrail Skill，并把原生会话 ID 随记录写入目标库。补录旧会话时，按用户选定的范围读取宿主会话或用户提供的导出文件。
 
 「设置 → 本地存储与接入」按当前文献库显示最近一次成功调用 MCP 工具的时间。首次成功保存带 `automatic: true` 的观察后，显示「自动记录已验证」。这个标记来自执行 Skill 的 Agent，只用于有原生会话 ID 的当前讨论自动记录。检测到配置、手动调用工具、导入旧记录和库里已有来源都不能替代这次验证。
 
-## 实现建议
+### Claude Code、ZCode 与 Antigravity 临时库验证
 
-1. **先接 Claude Code。** 复用现有 stdio server 和 `claude-code` 平台标识。通过其 MCP 注册入口接入，再加一段指向 PaperTrail Skill 的指引。需要自动传入会话标识时，优先从钩子拿到 `session_id` 和 `cwd`。先跑通一条真实的记录、回读和幂等重试链路。[Claude Code MCP](https://code.claude.com/docs/en/mcp) · [钩子输入](https://code.claude.com/docs/en/hooks#common-input-fields)
-2. **再接 OpenCode。** 先用通用提示词接通本地 MCP 和 Skill，再验证从该 harness 获取稳定会话标识的方式。插件适合后续做上下文注入。[OpenCode MCP](https://opencode.ai/docs/mcp-servers) · [Skills](https://opencode.ai/docs/skills/) · [插件](https://opencode.ai/docs/plugins/)
-3. **随后接 Gemini CLI。** 复用同一 server。首版用本地 stdio 配置和 Skill，自动接入成熟后可考虑扩展包。钩子已有会话标识，可用作记录来源。[Gemini CLI MCP](https://geminicli.com/docs/tools/mcp-server/) · [钩子参考](https://geminicli.com/docs/hooks/reference/) · [扩展结构](https://geminicli.com/docs/extensions/writing-extensions/)
+2026 年 12 月 11 日在 Linux 上复测。三个宿主各用一个临时库，阅读材料是虚构的检索实验。
 
-`papertrail/server.py`、CLI 和 SQLite 共用。宿主接入主要处理配置位置、指引注册和当前会话上下文。以原平台、会话 ID 和稳定观察键保持来源和重试语义。
-
-验收至少包含安装前后不覆盖其他工具配置、只从授权范围获取会话、写入指定库、跨会话命中既有 DOI 或 arXiv 条目，以及重复执行保有同一条观察。历史导入可以在独立工作中增加原始时间和批次字段，先用用户选择的导出文件验证，再逐个接入宿主的会话读取接口。
+- **Claude Code 2.1.337** 使用 DeepSeek Flash。项目级 `SessionStart` 钩子把 Claude Code 提供的会话 ID 和工作目录传给 Agent。只提出阅读问题即可触发 Skill，MCP 写入包含 `automatic: true`，库中来源 ID 与 Claude Code 返回的会话 ID 一致。在 Chrome 中从笔记打开同一来源会话的原始记录，再返回原笔记。[Claude Code SessionStart](https://code.claude.com/docs/en/hooks#sessionstart)
+- **ZCode 0.17.1** 使用 DeepSeek Flash。信任工作区的测试 MCP 后，CLI 能发现工具并在阅读会话中主动写入。首轮写入保留了 ZCode 返回的原生会话 ID，但缺少 `automatic: true`。在项目指引中明确何时使用该标记后，新会话随阅读问题触发写入，标记和原生会话 ID 均通过核对。Chrome 中也验证了从笔记跳到原始记录再返回。[ZCode 工作区 MCP 信任](https://zcode.z.ai/en/docs/mcp-services#workspace-mcp-servers-must-be-trusted-first)
+- **Antigravity 桌面端** 通过临时注册的用户级 stdio MCP 访问测试库。项目级 `SessionStart` 钩子将宿主提供的 `conversationId` 传给 Agent。自然阅读问题触发了 Skill，MCP 自动写入三条笔记并保存会话摘要。三条记录的会话 ID 均与桌面端提供的 ID 一致。在 Chrome 中验证了从笔记打开对应的会话原始记录，再返回该笔记。验证后已移除临时用户级 MCP 配置。[Antigravity 桌面 MCP](https://antigravity.google/docs/mcp/#antigravity-app) · [SessionStart](https://antigravity.google/docs/hooks/#sessionstart)

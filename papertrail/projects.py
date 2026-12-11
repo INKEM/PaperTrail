@@ -168,6 +168,7 @@ def describe_topic(
     session_id="",
     turn_id=None,
     event_key=None,
+    occurred_at=None,
 ):
     if not Path(cwd).is_absolute() or not (topic and topic.strip() and summary.strip()):
         raise ValueError(
@@ -188,6 +189,7 @@ def describe_topic(
         db,
         "describe_topic",
         {"text": summary.strip()},
+        occurred_at=occurred_at,
         platform=platform,
         session_id=session_id,
         turn_id=turn_id,

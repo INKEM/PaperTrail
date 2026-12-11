@@ -7,6 +7,7 @@ import re
 import secrets
 import shutil
 import sqlite3
+import tempfile
 from collections import defaultdict
 from contextlib import suppress
 from contextvars import ContextVar
@@ -28,6 +29,7 @@ import libraries
 import research_map
 import tags
 from attachments import archive_directory
+from backup import BackupError, write_backup
 from library import (
     STAGE_LABELS,
     STORED_STAGES,
@@ -126,6 +128,10 @@ def paper_title(item):
 def paper_times(db):
     # Normalize offsets before comparing dates. Older, undated edits leave the
     # last known observation as the fallback.
+    has_ingestion = any(
+        r["name"] == "ingested_at" for r in db.execute("PRAGMA table_info(notes)")
+    )
+    filing = "coalesce(ingested_at,recorded_at)" if has_ingestion else "recorded_at"
     updates = ["SELECT paper_id,latest FROM observed"]
     if any(r["name"] == "edited_at" for r in db.execute("PRAGMA table_info(papers)")):
         updates.append("SELECT id,edited_at FROM papers")
@@ -138,8 +144,8 @@ def paper_times(db):
         SELECT n.paper_id,e.at FROM activity_events e JOIN notes n USING(platform,session_id)
             WHERE e.kind='summary' AND e.status='ok' AND julianday(n.recorded_at)<=julianday(e.at)""")
     sql = f"""WITH observed AS (
-        SELECT paper_id,min(strftime('%Y-%m-%dT%H:%M:%fZ',recorded_at)) added,
-               max(strftime('%Y-%m-%dT%H:%M:%fZ',recorded_at)) latest FROM notes GROUP BY paper_id
+        SELECT paper_id,min(strftime('%Y-%m-%dT%H:%M:%fZ',{filing})) added,
+               max(strftime('%Y-%m-%dT%H:%M:%fZ',{filing})) latest FROM notes GROUP BY paper_id
     ), changes(paper_id,at) AS (
         {" UNION ALL ".join(updates)}
     )
@@ -439,6 +445,8 @@ def evidence(note):
     ]
     if note.get("recommendation"):
         parts.append(("Agent 推荐", note["recommendation"]))
+    if note.get("ingested_at") and note["ingested_at"] != note["recorded_at"]:
+        parts.append(("入库时间", when(note["ingested_at"])))
     details = "".join(f"<dt>{k}</dt><dd>{esc(v)}</dd>" for k, v in parts if v)
     return (
         f'<blockquote data-reading-math="legacy">{esc(figures.preview(note["note"]))}</blockquote>'
@@ -839,7 +847,8 @@ def render_session(db, session, paper_id, route, anchor):
             card = card_index.get(change["card_id"])
             if not card:
                 continue
-            revision = json.loads(change["detail"]).get("revision")
+            detail = json.loads(change["detail"])
+            revision = detail.get("revision")
             label, glyph = comparison_kind(card)
             event_id = f"card-event-{change['id']}"
             url = session_card_url(card, paper_id)
@@ -852,7 +861,11 @@ def render_session(db, session, paper_id, route, anchor):
             version = f" · 第 {esc(revision)} 版" if revision is not None else ""
             action = "新建" if change["kind"] == "card_new" else "修订"
             by_time.append(
-                (change["at"], action + label + version, f"<p>{projection}</p>")
+                (
+                    detail.get("occurred_at", change["at"]),
+                    action + label + version,
+                    f"<p>{projection}</p>",
+                )
             )
 
     title = session_title(session, papers)
@@ -2647,13 +2660,40 @@ class Handler(BaseHTTPRequestHandler):
     def do_HEAD(self):
         self.handle_route(lambda url: self.respond(url, False))
 
+    def download_backup(self, body):
+        with tempfile.TemporaryFile() as output:
+            try:
+                write_backup(self.database, output)
+            except BackupError as exc:
+                message = str(exc).encode()
+                self.send_response(409)
+                self.send_header("Content-Type", "text/plain; charset=utf-8")
+                self.send_header("Content-Length", str(len(message)))
+                self.end_headers()
+                if body:
+                    self.wfile.write(message)
+                return
+            context = web_library.get()
+            filename = (
+                f"papertrail-{context[0].key}-backup.zip"
+                if context
+                else "papertrail-backup.zip"
+            )
+            self.headers_for("application/zip", output.tell(), filename)
+            if body:
+                output.seek(0)
+                shutil.copyfileobj(output, self.wfile)
+
     def respond(self, url, body):
         try:
             filename = None
             if url.path == "/":
+                params = parse_qs(url.query)
+                export = params.get("export", [""])[0]
+                if export == "backup":
+                    self.download_backup(body)
+                    return
                 with library(self.database, readonly=True) as db:
-                    params = parse_qs(url.query)
-                    export = params.get("export", [""])[0]
                     if export == "database":
                         data = db.serialize()
                         mime = "application/vnd.sqlite3"

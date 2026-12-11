@@ -2,7 +2,6 @@
 
 import hashlib
 import json
-import os
 import re
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
@@ -18,7 +17,6 @@ import figures
 import followups
 import harnesses
 import libraries
-import tomllib
 from metadata import archive_directory
 from web_ui import (
     count_badge,
@@ -394,6 +392,10 @@ class Journal:
         self.sessions = {}
         self.events = []
         self.notes = []
+        has_ingestion = any(
+            row["name"] == "ingested_at"
+            for row in db.execute("PRAGMA table_info(notes)")
+        )
         for r in db.execute(
             """SELECT n.*,l.topic_id,l.pending,l.reason,l.relation FROM notes n LEFT JOIN paper_links l ON l.note_id=n.id ORDER BY n.id"""
         ):
@@ -407,6 +409,9 @@ class Journal:
             )
             e = {
                 "at": stamp(r["recorded_at"]),
+                "ingested_at": stamp(
+                    (r["ingested_at"] if has_ingestion else None) or r["recorded_at"]
+                ),
                 "platform": key[0],
                 "sid": key[1],
                 "batch": r["turn_id"] or r["event_key"],
@@ -432,7 +437,8 @@ class Journal:
             detail = json.loads(r["detail"])
             self.events.append(
                 {
-                    "at": stamp(r["at"]),
+                    "at": stamp(detail.get("occurred_at", r["at"])),
+                    "ingested_at": stamp(r["at"]),
                     "platform": r["platform"],
                     "sid": r["session_id"],
                     "batch": r["batch"],
@@ -782,6 +788,8 @@ class Journal:
                 )
             )
         extra = []
+        if e["ingested_at"] != e["at"]:
+            extra.append(f"原讨论于 {e['at'].astimezone(self.zone):%Y-%m-%d %H:%M}")
         d = e.get("detail", {})
         if e["kind"] == "branch" and d.get("branch_id"):
             links.append(
@@ -825,7 +833,8 @@ class Journal:
         groups = defaultdict(list)
         requested = p.get("event")
         excluded_groups = set()
-        for e in reversed(self.events):
+        operations = sorted(self.events, key=lambda e: e["ingested_at"])
+        for e in reversed(operations):
             fields = {
                 "platform": e["platform"],
                 "topic": str(e["tid"]),
@@ -844,7 +853,11 @@ class Journal:
             platform, sid, _ = group
             # Use the batch identity so bookmarks survive new operations and filters.
             key = event_key(group)
-            when = events[0]["at"].astimezone(self.zone).strftime("%Y-%m-%d %H:%M")
+            when = (
+                events[0]["ingested_at"]
+                .astimezone(self.zone)
+                .strftime("%Y-%m-%d %H:%M")
+            )
             kinds = defaultdict(set)
             for i, e in enumerate(events):
                 kinds[e["kind"]].add(e["pid"] or ("op", i))
@@ -1626,43 +1639,6 @@ FORM_GROUPS = {
 }
 
 
-def configured(platform, database):
-    home = Path.home()
-    try:
-        if platform == "codex":
-            path = Path(os.getenv("CODEX_HOME") or home / ".codex") / "config.toml"
-            args = tomllib.loads(path.read_text(encoding="utf-8"))["mcp_servers"]["papertrail"]["args"]
-        else:
-            import yaml
-
-            path = (
-                Path(os.getenv("DSH_HOME") or home / ".dsh")
-                / "profiles/web/cordis.patch.yml"
-            )
-            args = next(
-                i["config"]["args"]
-                for e in yaml.safe_load(path.read_text(encoding="utf-8"))
-                for i in e.get("insert", [])
-                if i.get("id") == "papertrail-mcp"
-            )
-        target = Path(args[args.index("--database") + 1])
-        return (
-            "配置指向本库"
-            if target.resolve() == Path(database).resolve()
-            else "配置指向其他库"
-        )
-    except (
-        OSError,
-        KeyError,
-        IndexError,
-        ValueError,
-        StopIteration,
-        ImportError,
-        TypeError,
-    ):
-        return "未检测到接入配置"
-
-
 def harness_status(label, pending, value, tz):
     if not value:
         return f"<li>{pending}</li>"
@@ -1858,7 +1834,7 @@ def settings_page(
             tz,
         )
         config = (
-            f"<small>{configured(platform, database)}</small>"
+            f"<small>{esc(harnesses.configuration(platform, database)[1])}</small>"
             if platform in built_in
             else ""
         )
@@ -1871,6 +1847,9 @@ def settings_page(
         sidebar + "</nav>",
         body
         + '</dl><div class="storage-export">'
+        + link("/?export=backup", "备份文献库（含 PDF）", glyph="download")
+        + "<small>将 ZIP 解压到新目录，即可从其中的 library.sqlite3 打开此库。</small></div>"
+        + '<div class="storage-export">'
         + link("/?export=database", "导出 SQLite 数据库", glyph="download")
         + "<small>PDF 文件保存在上方目录。</small></div></div></section>"
         + (

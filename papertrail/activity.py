@@ -1,6 +1,7 @@
 """Shared preferences and dated operations that cannot be inferred from reading notes."""
 
 import json
+import re
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -106,6 +107,28 @@ def store_settings(db, values):
     )
 
 
+def discussion_time(db, value):
+    """Normalize a sourced time, interpreting a date alone in the report timezone."""
+    if value is None:
+        return None
+    try:
+        moment = datetime.fromisoformat(value)
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+            zone = settings(db)["timezone"]
+            if zone != "local":
+                moment = moment.replace(tzinfo=ZoneInfo(zone))
+        elif moment.tzinfo is None:
+            raise ValueError
+        result = moment.astimezone(timezone.utc)
+        if not 2 < result.year < 9998:
+            raise ValueError
+        return result.isoformat()
+    except ZoneInfoNotFoundError as exc:
+        raise ValueError("本机无法加载报告时区，请检查时区设置和 tzdata") from exc
+    except (TypeError, ValueError, OverflowError, OSError) as exc:
+        raise ValueError("讨论时间须为 YYYY-MM-DD 或带时区的 ISO 8601 时间") from exc
+
+
 def log(
     db,
     kind,
@@ -119,10 +142,13 @@ def log(
     topic_id=None,
     card_id=None,
     status="ok",
+    occurred_at=None,
 ):
     import uuid
 
     key = event_key or str(uuid.uuid4())
+    if occurred_at is not None:
+        detail = detail | {"occurred_at": discussion_time(db, occurred_at)}
     db.execute(
         """INSERT INTO activity_events(at,platform,session_id,batch,kind,event_key,paper_id,topic_id,card_id,detail,status)
         VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(platform,session_id,kind,event_key) DO UPDATE SET

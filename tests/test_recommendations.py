@@ -115,6 +115,7 @@ class RecommendationTests(unittest.TestCase):
                 db.execute("ALTER TABLE papers DROP COLUMN year")
                 db.execute("ALTER TABLE papers DROP COLUMN venue")
                 db.execute("ALTER TABLE notes DROP COLUMN recommendation")
+                db.execute("ALTER TABLE notes DROP COLUMN ingested_at")
             for readonly in (True, False, True):
                 with library(path, readonly=readonly) as db:
                     for idx, expected in enumerate(
@@ -123,5 +124,9 @@ class RecommendationTests(unittest.TestCase):
                         item = show(db, f"pt:{idx}")
                         self.assertEqual(item["stage"], expected)
                         self.assertEqual(item["notes"][0]["stage"], expected)
+                        self.assertEqual(
+                            item["notes"][0]["ingested_at"],
+                            item["notes"][0]["occurred_at"],
+                        )
                     self.assertEqual(len(search(db)), 4)
                     self.assertIn("已读完", page(db, path, {"id": ["4"]}))

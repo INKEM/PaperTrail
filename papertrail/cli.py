@@ -56,7 +56,9 @@ def main():
     summary.add_argument("topic")
     summary.add_argument("summary")
     summary.add_argument("--cwd", default=os.getcwd())
+    summary.add_argument("--occurred-at")
     recap = commands.add_parser("summarize-session")
+    recap.add_argument("--occurred-at")
     for field in ("platform", "session-id", "event-key", "title", "summary"):
         recap.add_argument("--" + field, required=True)
     recap.add_argument(
@@ -78,6 +80,9 @@ def main():
     registry.add_argument("name")
     registry.add_argument("path", type=Path)
     commands.add_parser("settings", help="Read shared PaperTrail preferences")
+    commands.add_parser(
+        "doctor", help="Diagnose local library, skill, PDF tools and host connections"
+    )
     web = commands.add_parser("web", help="Browse the local library")
     web.add_argument("--port", type=int, default=8765)
     comparison = commands.add_parser(
@@ -114,6 +119,10 @@ def main():
         add.add_argument("--" + flag, required=flag == "note")
     add.add_argument("--pdf", dest="pdf_path", help="Local PDF supplied for this paper")
     add.add_argument(
+        "--occurred-at",
+        help="Historical discussion date or ISO 8601 timestamp with timezone",
+    )
+    add.add_argument(
         "--note-title", help="Reading note heading; --note holds the full body"
     )
     add.add_argument("--category", choices=CATEGORIES)
@@ -141,6 +150,14 @@ def main():
     database = options.pop("database")
     command = options.pop("command")
     try:
+        if command == "doctor":
+            from doctor import diagnose
+
+            report, valid_library = diagnose(database)
+            print(report)
+            if not valid_library:
+                parser.exit(1)
+            return
         if command == "fill-bibliography":
             from metadata import fill_bibliography
 

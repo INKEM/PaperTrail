@@ -50,7 +50,6 @@
     }
     if (key === "name") input.maxLength = 80;
     if (key === "markdown") input.maxLength = 12000;
-    if (key === "tags") input.placeholder = "多个标签用逗号分隔";
     if (writingFields.has(key)) input.classList.add("edit-writing");
     label.append(input);
     form.append(label);
@@ -91,10 +90,13 @@
     dialog.className = "content-editor";
     if (wide.has(kind)) dialog.classList.add("content-editor--wide");
     dialog.setAttribute("aria-labelledby","edit-title");
+    const heading = element("div");
+    heading.className = "edit-heading";
     const title = element("h2",button.getAttribute("aria-label"));
     title.id = "edit-title";
     title.tabIndex = -1;
     title.autofocus = true;
+    heading.append(title);
     const form = element("form");
     const fields = element("div");
     fields.className = "edit-fields";
@@ -114,7 +116,7 @@
     actions.append(cancel,save);
     footer.append(status,actions);
     form.append(fields,footer);
-    dialog.append(title,form);
+    dialog.append(heading,form);
     document.body.append(dialog);
     const viewport = window.visualViewport;
     function fitViewport() {
@@ -142,6 +144,13 @@
       if (!dialog.open) return;
       for (const key of fieldOrder[kind] ?? Object.keys(model.values)) {
         field(fields, key, model.values[key], model, kind);
+      }
+      const tagsInput = form.elements.namedItem("tags");
+      if (tagsInput) {
+        const hint = element("small", "多个标签用逗号分隔");
+        hint.id = "edit-tags-hint";
+        heading.append(hint);
+        tagsInput.setAttribute("aria-describedby", hint.id);
       }
       collectImages = window.setupImageEditor?.(fields, kind, model);
       disconnectFields = fitTextareas(fields);
