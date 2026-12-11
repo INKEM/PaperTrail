@@ -598,6 +598,43 @@ def show(db, paper):
     return item
 
 
+def abstract_hits(db, query):
+    if (
+        not query
+        or not db.execute(
+            "SELECT 1 FROM sqlite_master WHERE name='paper_abstracts'"
+        ).fetchone()
+    ):
+        return
+    for row in db.execute(
+        """SELECT p.*,a.original,a.translation,a.source,
+                  instr(lower(a.original),lower(:q)) AS original_pos,
+                  instr(lower(a.translation),lower(:q)) AS translation_pos
+           FROM paper_abstracts a JOIN papers p ON p.id=a.paper_id
+           WHERE original_pos OR translation_pos""",
+        {"q": query},
+    ):
+        if note_abstract_source(row["source"]):
+            continue
+        matches = []
+        for language in ("original", "translation"):
+            pos = row[language + "_pos"]
+            if not pos or (
+                language == "translation" and row["translation"] == row["original"]
+            ):
+                continue
+            body = row[language]
+            start = max(0, pos - 1 - 24)
+            end = pos - 1 + len(query) + 40
+            snippet = (
+                ("…" if start else "")
+                + body[start:end]
+                + ("…" if end < len(body) else "")
+            )
+            matches.append({"language": language, "snippet": snippet})
+        yield row, matches
+
+
 def search(db, query=""):
     if query.startswith("#"):
         pids = {int(p[3:]) for hit in tags.search(db, query[1:]) for p in hit["papers"]}
@@ -652,8 +689,12 @@ def search(db, query=""):
     if query and comparisons.available(db):
         sql += f" OR p.id IN (SELECT paper_id FROM ({comparisons.MATCHING_CARDS}))"
         params.extend((query, query, query))
-    rows = db.execute(sql + " ORDER BY p.id DESC", params)
-    return [overview(db, row) for row in rows]
+    results = {row["id"]: overview(db, row) for row in db.execute(sql, params)}
+    for row, matches in abstract_hits(db, query):
+        if row["id"] not in results:
+            results[row["id"]] = overview(db, row)
+        results[row["id"]]["abstract_matches"] = matches
+    return [results[pid] for pid in sorted(results, reverse=True)]
 
 
 def merge(

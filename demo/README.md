@@ -26,13 +26,15 @@ python3 -B demo/build.py /tmp/papertrail-public-demo.sqlite3
 
 ## 更新在线演示
 
-在装有 Jinja2 和 markdown-it-py 的 Python 3.11+ 环境中，从仓库根目录运行以下命令。输出目录须为空或尚未创建。
+在装有 markdown-it-py 的 Python 3.11+ 环境中，从仓库根目录运行以下命令。输出目录须为空或尚未创建。首次构建会下载并校验浏览器运行时，后续构建复用缓存。
 
 ```bash
 python3 -B demo/export_pages.py /tmp/papertrail-pages
 ```
 
-导出器读取随仓库分发的演示库。将生成的页面、`assets/` 和 `.nojekyll` 更新到 `gh-pages` 分支根目录，GitHub Pages 会重新部署。
+演示使用本地版的文献、笔记、课题地图和日志页面。常用页面预先生成，其他检索和筛选通过浏览器中的 Pyodide 与 SQLite 读取公开演示库。编辑入口和写入表单在页面显示前移除，数据库以只读方式打开。
+
+将整个输出目录的内容（含 `.nojekyll`）更新到 `gh-pages` 分支根目录，GitHub Pages 会重新部署。运行时和归档 PDF 都由演示站点提供。
 
 ## PDF 归档与插图署名
 

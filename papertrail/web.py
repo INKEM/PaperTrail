@@ -982,10 +982,23 @@ def note_detail(item, entry_id, here):
     return entry["title"], body
 
 
-def abstract_panel(abstract, preferred="original"):
+def abstract_panel(abstract, preferred="original", query=""):
     heading = '<h3 id="abstract-heading">摘要</h3>'
     if not abstract or note_abstract_source(abstract["source"]):
         return heading + '<p class="abstract-empty muted">暂无原文。</p>'
+
+    def marked(text):
+        match = query and re.search(re.escape(query), text, re.IGNORECASE | re.ASCII)
+        if not match:
+            return esc(text)
+        return (
+            esc(text[: match.start()])
+            + "<mark>"
+            + esc(match[0])
+            + "</mark>"
+            + esc(text[match.end() :])
+        )
+
     original = abstract["original"]
     translation = abstract["translation"]
     source = abstract["source"]
@@ -1012,20 +1025,22 @@ def abstract_panel(abstract, preferred="original"):
     elif not translation:
         buttons = "<small>译文待补充</small>"
     translated = (
-        f'<p data-abstract="translation" lang="zh-CN"{zh_hidden}>{esc(translation)}</p>'
+        f'<p id="abstract-translation" data-abstract="translation" lang="zh-CN"{zh_hidden}>{marked(translation)}</p>'
         if translation and translation != original
         else ""
     )
     return (
         f'<section class="abstract paper-abstract" aria-labelledby="abstract-heading"><div class="abstract-head">{heading}{buttons}</div>'
         f'<small class="abstract-source">{credit}</small>'
-        f'<div id="abstract-text"><p data-abstract="original"{orig_hidden}>{esc(original)}</p>{translated}</div>'
+        f'<div id="abstract-text"><p id="abstract-original" data-abstract="original"{orig_hidden}>{marked(original)}</p>{translated}</div>'
         '<button type="button" class="abstract-toggle" aria-controls="abstract-text" aria-expanded="false" hidden>展开</button>'
         "</section>"
     )
 
 
-def paper_panel(db, item, database, here, view, source, token, neighbor=None):
+def paper_panel(
+    db, item, database, here, view, source, token, neighbor=None, *, query=""
+):
     pid = int(item["paper"][3:])
     result = paper_header(
         item,
@@ -1089,7 +1104,7 @@ def paper_panel(db, item, database, here, view, source, token, neighbor=None):
     if view == "notes":
         return result + notes_panel(item, here)
     result += abstract_panel(
-        item["abstract"], activity.settings(db)["abstract_language"]
+        item["abstract"], activity.settings(db)["abstract_language"], query
     )
     result += comparison_overviews(db, item["comparisons"], notes_url=here("notes"))
     return result
@@ -2034,8 +2049,19 @@ def page(db, database, params, token="", *, sidebar_only=False):
             )
         )
         rows.append(match_links(matches.get(i, ()), base, query))
+        if tab == "papers":
+            for hit in row.get("abstract_matches", ()):
+                language = hit["language"]
+                label = "摘要原文" if language == "original" else "摘要译文"
+                rows.append(
+                    link(
+                        base + "#abstract-" + language,
+                        label + " · " + hit["snippet"],
+                        "search-hit",
+                    )
+                )
     sidebar = f"""<aside data-library="{tab}" data-filters="{esc(address(tab, q=query, order=order, stage=stage, direction=direction))}">
-<form action="/" method="get"><input type="hidden" name="tab" value="{tab}"><label for="search">检索{label}</label><div class="search"><input id="search" name="q" type="search" value="{esc(query)}" placeholder="{"标题、笔记或 #标签" if tab == "papers" else "课题、子问题或文献"}"><button type="submit" class="icon-action" aria-label="搜索{label}" title="搜索{label}">{icon("search")}</button></div>{controls}</form>
+<form action="/" method="get"><input type="hidden" name="tab" value="{tab}"><label for="search">检索{label}</label><div class="search"><input id="search" name="q" type="search" value="{esc(query)}" placeholder="{"标题、摘要、笔记或 #标签" if tab == "papers" else "课题、子问题或文献"}"><button type="submit" class="icon-action" aria-label="搜索{label}" title="搜索{label}">{icon("search")}</button></div>{controls}</form>
 <small role="status">{len(items)} {"篇文献" if tab == "papers" else "个课题"}</small><div class="list" role="region" aria-label="{label}检索结果" tabindex="0">{"".join(rows)}</div></aside>"""
     if sidebar_only:
         return sidebar
@@ -2113,6 +2139,7 @@ def page(db, database, params, token="", *, sidebar_only=False):
                 arg("source") if view != "detail" else "",
                 token,
                 neighbor,
+                query=query if current[3].get("abstract_matches") else "",
             )
     elif arg("entry"):
         topic_url = here("detail")

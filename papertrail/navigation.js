@@ -96,7 +96,7 @@ const article = () => document.querySelector("article");
 const aside = () => document.querySelector("main > aside");
 const pageScroll = () => document.querySelector(".page-scroll");
 const statusBox = document.getElementById("route-status");
-const libraryPath = location.pathname.match(/^\/l\/[a-z][a-z0-9-]*\//)?.[0] ?? "/";
+const libraryPath = document.documentElement.dataset.libraryPath ?? location.pathname.match(/^\/l\/[a-z][a-z0-9-]*\//)?.[0] ?? "/";
 window.paperTrailPath = path => libraryPath + path.slice(1);
 const contextPath = url => "/" + cleanRoute(url).slice(url.pathname.length);
 const contextURL = path => new URL(window.paperTrailPath(path), location.origin);
@@ -292,7 +292,14 @@ function revealFragment({focus = true} = {}) {
   const fragment = scope === "event" ? article()?.querySelector(".event-detail") : document.getElementById(scope || id);
   if (!fragment) return openLegacySession();
   const inlineDetail = fragment.matches(".report-detail--inline");
-  const target = inlineDetail ? fragment.querySelector("h3") : fragment;
+  let target = inlineDetail ? fragment.querySelector("h3") : fragment;
+  if (fragment.dataset.abstract) {
+    const panel = fragment.closest(".paper-abstract");
+    panel.querySelector(`[data-lang="${fragment.dataset.abstract}"][aria-pressed="false"]`)?.click();
+    const toggle = panel.querySelector(".abstract-toggle");
+    if (!toggle.hidden && toggle.getAttribute("aria-expanded") === "false") toggle.click();
+    target = fragment.querySelector("mark") || fragment;
+  }
   if (target.id.startsWith("comparison-")) {
     const fold = target.querySelector("details");
     if (fold) fold.open = true;
@@ -376,10 +383,13 @@ async function swap(mode, apply) {
     document.documentElement.dataset.motion = mode;
     const current = document.startViewTransition(apply);
     transition = current;
-    await current.updateCallbackDone;
-    current.finished.finally(() => {
+    // A navigation or hidden document can skip the animation while the update succeeds.
+    current.ready.catch(() => {});
+    const finish = () => {
       if (transition === current) { transition = null; delete document.documentElement.dataset.motion; }
-    });
+    };
+    current.finished.then(finish, finish);
+    await current.updateCallbackDone;
   } else {
     const outgoing = article();
     const end = mode === "back" ? {transform: "translateX(16px)", opacity: 0} : {opacity: .25};
@@ -439,7 +449,9 @@ async function navigate(url, {pop = false, replace = false, search = false, back
   try {
     const options = {signal: controller.signal};
     if (form) Object.assign(options, {method: "POST", body: form.body});
-    const response = await fetch(form ? form.action : url, options);
+    const response = !form && window.paperTrailReadPage
+      ? await window.paperTrailReadPage(url, options)
+      : await fetch(form ? form.action : url, options);
     if (!response.ok) throw Error("HTTP " + response.status);
     if (form) {
       url = new URL(response.url);

@@ -8,13 +8,48 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "papertrail"))
-from library import capture, get_abstract, library, merge, set_abstract, show
+from library import capture, get_abstract, library, merge, search, set_abstract, show
 from metadata import pdf_abstract, published_metadata
 from server import call
 from web import page
 
 
 class AbstractTests(unittest.TestCase):
+    def test_keyword_hits_share_snippets_and_skip_legacy_synopses(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "db"
+            with library(path) as db:
+                for title in ("Common phrase", "Other paper", "Third paper"):
+                    capture(db, paper=title, cwd=folder, note=title, session_id="test")
+                set_abstract(
+                    db,
+                    "pt:1",
+                    "Context " * 20 + "common <phrase>",
+                    "PDF",
+                    "译文也有 common 和特有词",
+                )
+                set_abstract(db, "pt:2", "相同特有词", "PDF", "相同特有词")
+                db.execute(
+                    "INSERT INTO paper_abstracts VALUES(3,'common','特有词','阅读笔记整理')"
+                )
+                html = page(db, path, {"q": ["COMMON"]})
+                self.assertIn("#abstract-original", html)
+                self.assertIn("#abstract-translation", html)
+                self.assertIn("common &lt;phrase&gt;", html)
+                self.assertIn("<mark>common</mark> &lt;phrase&gt;", html)
+                self.assertEqual(len(search(db, "COMMON")), 1)
+                self.assertEqual(len(search(db, "COMMON")[0]["abstract_matches"]), 2)
+                self.assertNotIn("abstract_matches", search(db)[0])
+            hits = call(path, {"name": "search", "arguments": {"query": "特有词"}})
+            self.assertEqual([hit["paper"] for hit in hits], ["pt:2", "pt:1"])
+            self.assertEqual(
+                [m["language"] for m in hits[0]["abstract_matches"]], ["original"]
+            )
+            self.assertEqual(hits[1]["abstract_matches"][0]["language"], "translation")
+            with library(path) as db:
+                db.execute("DROP TABLE paper_abstracts")
+                self.assertEqual(len(search(db, "Common phrase")), 1)
+
     def test_record_translate_retry_and_merge(self):
         with tempfile.TemporaryDirectory() as folder:
             db = Path(folder) / "db"
